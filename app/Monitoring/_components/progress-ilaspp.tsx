@@ -1,18 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
   Activity,
-  Banknote,
   Building2,
   CalendarDays,
   CheckCircle2,
   CircleX,
   Clock,
-  FileSpreadsheet,
+  ChevronDown,
+  ChevronUp,
   Filter,
   MapPin,
   RefreshCw,
@@ -21,21 +20,9 @@ import {
   Target,
   Users,
   Layers3,
+  ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
-
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,58 +37,43 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { basePath } from "@/constants/menu-sidebar";
-import { SummaryCard } from "./summary-card";
+import type { ProgressIlasppItem } from "@/lib/monitoring/types";
+
 import { FilterSelect } from "./filter-select";
+import { SummaryCard } from "./summary-card";
+import { MONITORING_TAGS } from "@/lib/monitoring/tags";
+import { useServerRefresh } from "./use-server-refresh";
 
 // ======================================================
 // TYPES
 // ======================================================
 
-type ProgressItem = {
-  no_berkas: string | null;
-  kode_kegiatan: string | null;
-
+type ContractGroup = {
+  key: string;
+  nomor_kontrak: string;
+  nama_perusahaan: string;
+  penanggung_jawab: string;
   tgl_mulai: string | null;
   tgl_selesai: string | null;
+  anggaran: number;
 
-  nama_kegiatan: string | null;
-  Kabupaten: string | null;
+  kabupaten: string[];
 
-  berkas_id: string | null;
-  kontrak_id: number | null;
-  nomor_kontrak: string | null;
+  target_titik: number;
+  total_approved: number;
+  total_rejected: number;
+  total_not_approved: number;
+  total_titik: number;
 
-  tahapan_kegiatan_id: number | null;
-  nama_tahapan: string | null;
-  nama_wilayah: string | null;
+  total_pertanian: number;
+  total_non_pertanian: number;
+  jumlah_zona: number;
+  total_surveyor: number;
 
-  nama_perusahaan: string | null;
-  penanggung_jawab: string | null;
-
-  anggaran: string | number | null;
-  target_titik: number | null;
-  target_luasan: number | null;
-  jumlah_zona: number | null;
-
-  total_pertanian: string | number | null;
-  total_non_pertanian: string | number | null;
-  total_titik: string | number | null;
-  total_approved: string | number | null;
-  total_rejected: string | number | null;
-  total_not_approved: string | number | null;
-
-  total_surveyor: string | number | null;
+  details: ProgressItem[];
 };
 
-type ApiResponse = {
-  success: boolean;
-  total: number;
-  data: ProgressItem[];
-  message?: string;
-};
-
-const PAGE_SIZE = 10;
+type ProgressItem = ProgressIlasppItem;
 
 // ======================================================
 // HELPERS
@@ -155,15 +127,6 @@ function normalize(value: string | null | undefined) {
   return (value ?? "").trim().toLowerCase();
 }
 
-function getProgress(item: ProgressItem) {
-  const target = toNumber(item.target_titik);
-  const approved = toNumber(item.total_approved);
-
-  if (target <= 0) return 0;
-
-  return (approved / target) * 100;
-}
-
 // ======================================================
 // PROGRESS BAR
 // ======================================================
@@ -202,9 +165,15 @@ function ProgressBar({ value }: { value: number }) {
 // MAIN PAGE
 // ======================================================
 
-export default function ProgressILASPPPage() {
+export default function ProgressIlaspp({ data }: { data: ProgressItem[] }) {
+  const { isPending, refresh } = useServerRefresh(
+    MONITORING_TAGS.progressIlaspp,
+  );
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedContract, setSelectedContract] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(25);
+  const tableRef = useRef<HTMLDivElement>(null);
 
   const [filter, setFilter] = useState({
     wilayah: "Semua",
@@ -212,36 +181,10 @@ export default function ProgressILASPPPage() {
     tahapan: "Semua",
   });
 
-  // ======================================================
-  // FETCH API
-  // ======================================================
-
-  const {
-    data: response,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useQuery<ApiResponse>({
-    queryKey: ["progress-ilaspp"],
-    queryFn: async () => {
-      const result = await fetch(`${basePath}/api/progress-ilaspp`);
-
-      if (!result.ok) {
-        throw new Error("Gagal mengambil data progress ILASPP");
-      }
-
-      const json: ApiResponse = await result.json();
-
-      if (!json.success) {
-        throw new Error(json.message || "API mengembalikan status gagal");
-      }
-
-      return json;
-    },
-  });
-
-  const data = response?.data ?? [];
+  // Data diambil di server (lib/monitoring/sql), scroll ke tabel saat tampil.
+  useEffect(() => {
+    tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   // ======================================================
   // FILTER OPTIONS
@@ -320,6 +263,83 @@ export default function ProgressILASPPPage() {
   }, [data, search, filter]);
 
   // ======================================================
+  // GROUPING DATA PER NOMOR KONTRAK
+  // ======================================================
+
+  const contractGroups = useMemo(() => {
+    const groups = new Map<string, ContractGroup>();
+
+    filteredData.forEach((item, index) => {
+      const contractNumber = item.nomor_kontrak?.trim();
+
+      const key =
+        contractNumber ||
+        `TANPA-KONTRAK-${item.berkas_id ?? item.no_berkas ?? index}`;
+
+      let group = groups.get(key);
+
+      if (!group) {
+        group = {
+          key,
+          nomor_kontrak: contractNumber || "-",
+          nama_perusahaan: item.nama_perusahaan ?? "-",
+          penanggung_jawab: item.penanggung_jawab ?? "-",
+          tgl_mulai: item.tgl_mulai,
+          tgl_selesai: item.tgl_selesai,
+
+          // Anggaran kontrak tidak dijumlahkan per kabupaten
+          // karena nilainya merupakan anggaran satu kontrak.
+          anggaran: toNumber(item.anggaran),
+
+          kabupaten: [],
+
+          target_titik: 0,
+          total_approved: 0,
+          total_rejected: 0,
+          total_not_approved: 0,
+          total_titik: 0,
+
+          total_pertanian: 0,
+          total_non_pertanian: 0,
+          jumlah_zona: 0,
+          total_surveyor: 0,
+
+          details: [],
+        };
+
+        groups.set(key, group);
+      }
+
+      // Simpan rincian kabupaten
+      group.details.push(item);
+
+      // Kabupaten unik
+      const namaKabupaten = item.Kabupaten?.trim();
+
+      if (namaKabupaten && !group.kabupaten.includes(namaKabupaten)) {
+        group.kabupaten.push(namaKabupaten);
+      }
+
+      // Akumulasi target dan realisasi
+      group.target_titik += toNumber(item.target_titik);
+      group.total_approved += toNumber(item.total_approved);
+      group.total_rejected += toNumber(item.total_rejected);
+      group.total_not_approved += toNumber(item.total_not_approved);
+      group.total_titik += toNumber(item.total_titik);
+
+      group.total_pertanian += toNumber(item.total_pertanian);
+      group.total_non_pertanian += toNumber(item.total_non_pertanian);
+
+      group.jumlah_zona += toNumber(item.jumlah_zona);
+      group.total_surveyor += toNumber(item.total_surveyor);
+    });
+
+    return Array.from(groups.values()).sort((a, b) =>
+      a.nomor_kontrak.localeCompare(b.nomor_kontrak, "id"),
+    );
+  }, [filteredData]);
+
+  // ======================================================
   // SUMMARY CALCULATION
   // ======================================================
 
@@ -339,9 +359,6 @@ export default function ProgressILASPPPage() {
         acc.zona += toNumber(item.jumlah_zona);
         acc.surveyor += toNumber(item.total_surveyor);
 
-        acc.luasan += toNumber(item.target_luasan);
-        acc.anggaran += toNumber(item.anggaran);
-
         return acc;
       },
       {
@@ -354,8 +371,6 @@ export default function ProgressILASPPPage() {
         notApproved: 0,
         zona: 0,
         surveyor: 0,
-        luasan: 0,
-        anggaran: 0,
       },
     );
 
@@ -366,67 +381,16 @@ export default function ProgressILASPPPage() {
   }, [filteredData]);
 
   // ======================================================
-  // CHART DATA
-  // ======================================================
-
-  const wilayahChart = useMemo(() => {
-    return filteredData
-      .map((item) => ({
-        wilayah: item.Kabupaten?.replace("Kabupaten ", "") ?? "-",
-        target: toNumber(item.target_titik),
-        approved: toNumber(item.total_approved),
-      }))
-      .sort((a, b) => b.target - a.target);
-  }, [filteredData]);
-
-  const komposisiChart = useMemo(
-    () => [
-      {
-        name: "Pertanian",
-        value: summary.pertanian,
-        color: "#16a34a",
-      },
-      {
-        name: "Non Pertanian",
-        value: summary.nonPertanian,
-        color: "#2563eb",
-      },
-    ],
-    [summary],
-  );
-
-  const statusChart = useMemo(
-    () => [
-      {
-        name: "Disetujui",
-        value: summary.approved,
-        color: "#16a34a",
-      },
-      {
-        name: "Ditolak",
-        value: summary.rejected,
-        color: "#ef4444",
-      },
-      {
-        name: "Belum Disetujui",
-        value: summary.notApproved,
-        color: "#f59e0b",
-      },
-    ],
-    [summary],
-  );
-
-  // ======================================================
   // PAGINATION
   // ======================================================
 
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(contractGroups.length / pageSize));
 
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
+    const start = (currentPage - 1) * pageSize;
 
-    return filteredData.slice(start, start + PAGE_SIZE);
-  }, [filteredData, currentPage]);
+    return contractGroups.slice(start, start + pageSize);
+  }, [contractGroups, currentPage, pageSize]);
 
   // ======================================================
   // RESET FILTER
@@ -447,7 +411,12 @@ export default function ProgressILASPPPage() {
   // ======================================================
 
   return (
-    <main className="min-h-screen space-y-7 bg-muted/20 p-4 md:p-6 lg:p-8">
+    <main
+      className={`min-h-screen space-y-7 bg-muted/20 p-4 transition-opacity md:p-6 lg:p-8 ${
+        isPending ? "opacity-60" : ""
+      }`}
+      aria-busy={isPending}
+    >
       {/* HEADER */}
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -471,44 +440,16 @@ export default function ProgressILASPPPage() {
         <button
           type="button"
           onClick={() => {
-            void refetch();
+            refresh();
             toast.info("Memperbarui data monitoring...");
           }}
-          disabled={isLoading}
+          disabled={isPending}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border bg-background px-4 text-sm font-semibold shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
         >
-          <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`size-4 ${isPending ? "animate-spin" : ""}`} />
           Refresh Data
         </button>
       </div>
-
-      {/* ERROR */}
-
-      {isError && (
-        <Card className="border-red-200 bg-red-50">
-          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-semibold text-red-800">
-                Gagal memuat data monitoring
-              </p>
-
-              <p className="mt-1 text-sm text-red-700">
-                {error instanceof Error
-                  ? error.message
-                  : "Terjadi kesalahan saat mengambil data."}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="rounded-md border border-red-300 px-3 py-2 text-sm font-semibold text-red-800"
-            >
-              Coba Lagi
-            </button>
-          </CardContent>
-        </Card>
-      )}
 
       {/* SUMMARY CARDS */}
 
@@ -525,7 +466,7 @@ export default function ProgressILASPPPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             title="Progress Keseluruhan"
-            value={isLoading ? "Memuat..." : formatPercent(summary.progress)}
+            value={formatPercent(summary.progress)}
             description={`${formatNumber(summary.approved)} dari ${formatNumber(summary.target)} target titik`}
             icon={<Target className="size-5" />}
             color="bg-blue-100 text-blue-700"
@@ -533,7 +474,7 @@ export default function ProgressILASPPPage() {
 
           <SummaryCard
             title="Titik Disetujui"
-            value={isLoading ? "..." : formatNumber(summary.approved)}
+            value={formatNumber(summary.approved)}
             description="Total titik yang telah disetujui"
             icon={<CheckCircle2 className="size-5" />}
             color="bg-emerald-100 text-emerald-700"
@@ -541,7 +482,7 @@ export default function ProgressILASPPPage() {
 
           <SummaryCard
             title="Titik Pertanian"
-            value={isLoading ? "..." : formatNumber(summary.pertanian)}
+            value={formatNumber(summary.pertanian)}
             description="Total sampel penggunaan lahan pertanian"
             icon={<Sprout className="size-5" />}
             color="bg-lime-100 text-lime-700"
@@ -549,7 +490,7 @@ export default function ProgressILASPPPage() {
 
           <SummaryCard
             title="Titik Non Pertanian"
-            value={isLoading ? "..." : formatNumber(summary.nonPertanian)}
+            value={formatNumber(summary.nonPertanian)}
             description="Total sampel penggunaan lahan non pertanian"
             icon={<Building2 className="size-5" />}
             color="bg-violet-100 text-violet-700"
@@ -604,7 +545,7 @@ export default function ProgressILASPPPage() {
                 <p className="text-xs text-muted-foreground">{item.title}</p>
 
                 <p className="mt-1 text-xl font-bold tracking-tight">
-                  {isLoading ? "..." : formatNumber(item.value)}
+                  {formatNumber(item.value)}
                 </p>
               </CardContent>
             </Card>
@@ -612,596 +553,573 @@ export default function ProgressILASPPPage() {
         </div>
       </section>
 
-      {/* FILTER */}
+      <div className="space-y-6">
+        {/* FILTER */}
 
-      <Card className="border-border/60 shadow-sm">
-        <CardContent className="space-y-5 p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-              <Filter className="size-5" />
-            </div>
+        <Card className="border-border/60 shadow-sm">
+          <CardContent className="space-y-5 p-5">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                <Filter className="size-5" />
+              </div>
 
-            <div>
-              <h2 className="font-bold">Filter Data Monitoring</h2>
+              <div>
+                <h2 className="font-bold">Filter Data Monitoring</h2>
 
-              <p className="text-sm text-muted-foreground">
-                Filter berlaku untuk kartu, grafik, dan tabel.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold">Cari Data</label>
-
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-                <Input
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="No. berkas, kabupaten, kontrak..."
-                  className="h-11 pl-9"
-                />
+                <p className="text-sm text-muted-foreground">
+                  Filter berlaku untuk kartu, grafik, dan tabel.
+                </p>
               </div>
             </div>
 
-            <FilterSelect
-              label="Kabupaten"
-              value={filter.wilayah}
-              placeholder="Pilih kabupaten"
-              options={wilayahOptions}
-              onChange={(value) => {
-                setFilter((previous) => ({
-                  ...previous,
-                  wilayah: value,
-                }));
-                setCurrentPage(1);
-              }}
-            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold">Cari Data</label>
 
-            <FilterSelect
-              label="Perusahaan"
-              value={filter.perusahaan}
-              placeholder="Pilih perusahaan"
-              options={perusahaanOptions}
-              onChange={(value) => {
-                setFilter((previous) => ({
-                  ...previous,
-                  perusahaan: value,
-                }));
-                setCurrentPage(1);
-              }}
-            />
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
-            <FilterSelect
-              label="Tahapan Kegiatan"
-              value={filter.tahapan}
-              placeholder="Pilih tahapan"
-              options={tahapanOptions}
-              onChange={(value) => {
-                setFilter((previous) => ({
-                  ...previous,
-                  tahapan: value,
-                }));
-                setCurrentPage(1);
-              }}
-            />
-          </div>
+                  <Input
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="No. berkas, kabupaten, kontrak..."
+                    className="h-11 pl-9"
+                  />
+                </div>
+              </div>
 
-          <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <CalendarDays className="size-4 text-blue-600" />
+              <FilterSelect
+                label="Kabupaten"
+                value={filter.wilayah}
+                placeholder="Pilih kabupaten"
+                options={wilayahOptions}
+                onChange={(value) => {
+                  setFilter((previous) => ({
+                    ...previous,
+                    wilayah: value,
+                  }));
+                  setCurrentPage(1);
+                }}
+              />
 
-              <span className="text-muted-foreground">Data ditemukan:</span>
+              <FilterSelect
+                label="Perusahaan"
+                value={filter.perusahaan}
+                placeholder="Pilih perusahaan"
+                options={perusahaanOptions}
+                onChange={(value) => {
+                  setFilter((previous) => ({
+                    ...previous,
+                    perusahaan: value,
+                  }));
+                  setCurrentPage(1);
+                }}
+              />
 
-              <span className="font-bold">
-                {formatNumber(filteredData.length)} berkas
-              </span>
-
-              <span className="text-muted-foreground">dari</span>
-
-              <span className="font-semibold">
-                {formatNumber(data.length)} berkas
-              </span>
+              <FilterSelect
+                label="Tahapan Kegiatan"
+                value={filter.tahapan}
+                placeholder="Pilih tahapan"
+                options={tahapanOptions}
+                onChange={(value) => {
+                  setFilter((previous) => ({
+                    ...previous,
+                    tahapan: value,
+                  }));
+                  setCurrentPage(1);
+                }}
+              />
             </div>
 
-            <button
-              type="button"
-              onClick={resetFilter}
-              className="inline-flex h-9 items-center justify-center rounded-lg border bg-background px-3 text-sm font-semibold hover:bg-muted"
-            >
-              Reset Filter
-            </button>
-          </div>
-        </CardContent>
-      </Card>
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <CalendarDays className="size-4 text-blue-600" />
 
-      {/* LOADING */}
+                <span className="text-muted-foreground">Data ditemukan:</span>
 
-      {isLoading ? (
-        <Card>
-          <CardContent className="flex min-h-64 flex-col items-center justify-center gap-3">
-            <div className="size-9 animate-spin rounded-full border-4 border-muted border-t-blue-600" />
+                <span className="font-bold">
+                  {formatNumber(filteredData.length)} berkas
+                </span>
 
-            <p className="text-sm text-muted-foreground">
-              Memuat data progress ILASPP...
-            </p>
+                <span className="text-muted-foreground">dari</span>
+
+                <span className="font-semibold">
+                  {formatNumber(data.length)} berkas
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={resetFilter}
+                className="inline-flex h-9 items-center justify-center rounded-lg border bg-background px-3 text-sm font-semibold hover:bg-muted"
+              >
+                Reset Filter
+              </button>
+            </div>
           </CardContent>
         </Card>
-      ) : (
-        <div className="space-y-6">
-          {/* CHART 1 */}
 
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-lg font-bold tracking-tight">
-                Analisis Target dan Realisasi
-              </h2>
+        {/* DETAIL TABLE */}
 
-              <p className="text-sm text-muted-foreground">
-                Perbandingan target titik dan titik disetujui per kabupaten.
-              </p>
-            </div>
+        {/* ======================================================
+    DETAIL TABLE - AGREGAT PER NOMOR KONTRAK
+====================================================== */}
 
-            <Card className="border-border/60 shadow-sm">
-              <CardContent className="p-5">
-                <div className="h-[360px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={wilayahChart}
-                      margin={{
-                        top: 15,
-                        right: 15,
-                        left: 0,
-                        bottom: 55,
-                      }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-
-                      <XAxis
-                        dataKey="wilayah"
-                        angle={-35}
-                        textAnchor="end"
-                        interval={0}
-                        tick={{ fontSize: 10 }}
-                      />
-
-                      <YAxis
-                        tick={{ fontSize: 11 }}
-                        tickFormatter={(value) =>
-                          Number(value).toLocaleString("id-ID")
-                        }
-                      />
-
-                      <Tooltip
-                        formatter={(value, name) => [
-                          formatNumber(Number(value)),
-                          name === "target"
-                            ? "Target Titik"
-                            : "Titik Disetujui",
-                        ]}
-                      />
-
-                      <Legend
-                        formatter={(value) =>
-                          value === "target"
-                            ? "Target Titik"
-                            : "Titik Disetujui"
-                        }
-                      />
-
-                      <Bar
-                        dataKey="target"
-                        fill="#93c5fd"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={35}
-                      />
-
-                      <Bar
-                        dataKey="approved"
-                        fill="#16a34a"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={35}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* CHART 2 & 3 */}
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <Card className="border-border/60 shadow-sm">
-              <CardContent className="p-5">
-                <div>
-                  <h3 className="font-bold">Komposisi Penggunaan Lahan</h3>
-
-                  <p className="text-sm text-muted-foreground">
-                    Perbandingan titik pertanian dan non-pertanian.
-                  </p>
-                </div>
-
-                <div className="mt-4 h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={komposisiChart}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="48%"
-                        innerRadius={65}
-                        outerRadius={100}
-                        paddingAngle={3}
-                      >
-                        {komposisiChart.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Pie>
-
-                      <Tooltip
-                        formatter={(value) => formatNumber(Number(value))}
-                      />
-
-                      <Legend verticalAlign="bottom" />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {komposisiChart.map((item) => (
-                    <div key={item.name} className="rounded-lg border p-3">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="size-2.5 rounded-full"
-                          style={{ backgroundColor: item.color }}
-                        />
-
-                        <span className="text-xs text-muted-foreground">
-                          {item.name}
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-xl font-bold">
-                        {formatNumber(item.value)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/60 shadow-sm">
-              <CardContent className="p-5">
-                <div>
-                  <h3 className="font-bold">Status Persetujuan Titik</h3>
-
-                  <p className="text-sm text-muted-foreground">
-                    Komposisi status hasil survei.
-                  </p>
-                </div>
-
-                <div className="mt-4 h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={statusChart}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="48%"
-                        innerRadius={65}
-                        outerRadius={100}
-                        paddingAngle={3}
-                      >
-                        {statusChart.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Pie>
-
-                      <Tooltip
-                        formatter={(value) => formatNumber(Number(value))}
-                      />
-
-                      <Legend verticalAlign="bottom" />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {statusChart.map((item) => (
-                    <div key={item.name} className="rounded-lg border p-2">
-                      <div
-                        className="mb-2 size-2.5 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-
-                      <p className="text-[11px] text-muted-foreground">
-                        {item.name}
-                      </p>
-
-                      <p className="mt-1 text-base font-bold">
-                        {formatNumber(item.value)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* ADDITIONAL INFORMATION */}
-
-          <Card className="border-border/60 shadow-sm">
-            <CardContent className="p-5">
-              <div className="mb-4">
-                <h3 className="font-bold">Informasi Tambahan Kegiatan</h3>
+        <Card ref={tableRef} className="border-border/60 shadow-sm">
+          <CardContent className="space-y-4 p-5">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight">
+                  Monitoring Progress per Nomor Kontrak
+                </h2>
 
                 <p className="text-sm text-muted-foreground">
-                  Ringkasan luasan dan anggaran berdasarkan filter.
+                  Agregasi target dan realisasi titik berdasarkan perusahaan dan
+                  nomor kontrak. Klik nama perusahaan untuk melihat rincian
+                  setiap kabupaten.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border bg-muted/20 p-4">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <MapPin className="size-4" />
-                    <span className="text-sm">Total Target Luasan</span>
-                  </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="page-size"
+                    className="whitespace-nowrap text-sm text-muted-foreground"
+                  >
+                    Tampilkan
+                  </label>
 
-                  <p className="mt-2 text-2xl font-bold">
-                    {formatNumber(summary.luasan)}
-                  </p>
-                </div>
+                  <select
+                    id="page-size"
+                    value={pageSize}
+                    onChange={(event) => {
+                      setPageSize(Number(event.target.value));
+                      setCurrentPage(1);
+                      setSelectedContract(null);
+                    }}
+                    className="h-9 rounded-md border bg-background px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
 
-                <div className="rounded-xl border bg-muted/20 p-4">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Banknote className="size-4" />
-                    <span className="text-sm">Total Anggaran</span>
-                  </div>
-
-                  <p className="mt-2 break-words text-2xl font-bold">
-                    {formatRupiah(summary.anggaran)}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* DETAIL TABLE */}
-
-          <Card className="border-border/60 shadow-sm">
-            <CardContent className="space-y-4 p-5">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <h2 className="text-lg font-bold tracking-tight">
-                    Detail Progress per Kabupaten
-                  </h2>
-
-                  <p className="text-sm text-muted-foreground">
-                    Rincian target, realisasi, status persetujuan, dan informasi
-                    kontrak.
-                  </p>
+                  <span className="text-sm text-muted-foreground">baris</span>
                 </div>
 
                 <Badge variant="outline" className="w-fit">
-                  {formatNumber(filteredData.length)} Berkas
+                  {formatNumber(contractGroups.length)} Kontrak
                 </Badge>
               </div>
+            </div>
 
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="min-w-[55px]">No</TableHead>
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="w-[55px]">No</TableHead>
+                    <TableHead className="min-w-[220px]">Perusahaan</TableHead>
+                    <TableHead className="min-w-[230px]">
+                      Nomor Kontrak
+                    </TableHead>
+                    <TableHead className="min-w-[110px] text-center">
+                      Kabupaten
+                    </TableHead>
+                    <TableHead className="min-w-[110px] text-right">
+                      Target Titik
+                    </TableHead>
+                    <TableHead className="min-w-[110px] text-right">
+                      Disetujui
+                    </TableHead>
+                    <TableHead className="min-w-[170px]">Progress</TableHead>
+                    <TableHead className="min-w-[170px] text-right">
+                      Anggaran
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
 
-                      <TableHead className="min-w-[145px]">
-                        No. Berkas
-                      </TableHead>
-
-                      <TableHead className="min-w-[170px]">Kabupaten</TableHead>
-
-                      {/* <TableHead className="min-w-[200px]">Kegiatan</TableHead> */}
-
-                      <TableHead className="min-w-[170px]">Tahapan</TableHead>
-
-                      <TableHead className="min-w-[110px] text-right">
-                        Target
-                      </TableHead>
-
-                      <TableHead className="min-w-[110px] text-right">
-                        Disetujui
-                      </TableHead>
-
-                      <TableHead className="min-w-[170px]">Progress</TableHead>
-
-                      <TableHead className="min-w-[100px] text-right">
-                        Ditolak
-                      </TableHead>
-
-                      <TableHead className="min-w-[115px] text-right">
-                        Belum Disetujui
-                      </TableHead>
-
-                      <TableHead className="min-w-[90px] text-right">
-                        Zona
-                      </TableHead>
-
-                      <TableHead className="min-w-[100px] text-right">
-                        Surveyor
-                      </TableHead>
-
-                      <TableHead className="min-w-[125px]">Tgl Mulai</TableHead>
-
-                      <TableHead className="min-w-[125px]">
-                        Tgl Selesai
-                      </TableHead>
-
-                      <TableHead className="min-w-[240px]">
-                        Perusahaan
-                      </TableHead>
-
-                      <TableHead className="min-w-[190px]">
-                        Penanggung Jawab
-                      </TableHead>
-
-                      <TableHead className="min-w-[240px]">
-                        Nomor Kontrak
-                      </TableHead>
+                <TableBody>
+                  {paginatedData.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={8}
+                        className="h-28 text-center text-muted-foreground"
+                      >
+                        Tidak ada data kontrak yang ditemukan.
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
+                  ) : (
+                    paginatedData.map((group, index) => {
+                      const progress =
+                        group.target_titik > 0
+                          ? (group.total_approved / group.target_titik) * 100
+                          : 0;
 
-                  <TableBody>
-                    {paginatedData.length === 0 ? (
-                      <TableRow>
-                        <TableCell
-                          colSpan={17}
-                          className="h-28 text-center text-muted-foreground"
-                        >
-                          Tidak ada data yang ditemukan.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      paginatedData.map((item, index) => {
-                        const progress = getProgress(item);
+                      const isExpanded = selectedContract === group.key;
 
-                        return (
+                      return (
+                        <Fragment key={group.key}>
+                          {/* BARIS AGREGAT KONTRAK */}
                           <TableRow
-                            key={`${item.no_berkas}-${item.berkas_id}`}
-                            className="hover:bg-muted/30"
+                            className={`transition-colors ${
+                              isExpanded
+                                ? "bg-blue-50/60 dark:bg-blue-950/20"
+                                : "hover:bg-muted/30"
+                            }`}
                           >
                             <TableCell className="font-medium">
-                              {(currentPage - 1) * PAGE_SIZE + index + 1}
+                              {(currentPage - 1) * pageSize + index + 1}
                             </TableCell>
 
-                            <TableCell className="font-semibold text-blue-700">
-                              {item.no_berkas ?? "-"}
-                            </TableCell>
-
-                            <TableCell className="font-medium">
-                              {item.Kabupaten ?? "-"}
-                            </TableCell>
-
-                            {/* <TableCell>
-                              <p className="max-w-[220px] whitespace-normal text-sm font-medium">
-                                {item.nama_kegiatan ?? "-"}
-                              </p>
-                            </TableCell> */}
-
+                            {/* PERUSAHAAN - CLICK TO EXPAND */}
                             <TableCell>
-                              <Badge variant="outline">
-                                {item.nama_tahapan ?? "-"}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedContract(
+                                    isExpanded ? null : group.key,
+                                  )
+                                }
+                                className="group flex items-center gap-2 text-left"
+                              >
+                                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                                  <Building2 className="size-4" />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-blue-700 group-hover:underline">
+                                    {group.nama_perusahaan}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {group.penanggung_jawab}
+                                  </p>
+                                </div>
+
+                                {isExpanded ? (
+                                  <ChevronUp className="size-4 shrink-0 text-blue-600" />
+                                ) : (
+                                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                                )}
+                              </button>
+                            </TableCell>
+
+                            {/* NOMOR KONTRAK */}
+                            <TableCell>
+                              <p className="whitespace-normal text-xs font-semibold">
+                                {group.nomor_kontrak}
+                              </p>
+                            </TableCell>
+
+                            {/* JUMLAH KABUPATEN */}
+                            <TableCell className="text-center">
+                              <Badge variant="secondary">
+                                {group.kabupaten.length} Kabupaten
                               </Badge>
                             </TableCell>
 
+                            {/* TARGET */}
                             <TableCell className="text-right tabular-nums">
-                              {formatNumber(toNumber(item.target_titik))}
+                              {formatNumber(group.target_titik)}
                             </TableCell>
 
+                            {/* APPROVED */}
                             <TableCell className="text-right font-semibold text-emerald-700 tabular-nums">
-                              {formatNumber(toNumber(item.total_approved))}
+                              {formatNumber(group.total_approved)}
                             </TableCell>
 
+                            {/* PROGRESS */}
                             <TableCell>
                               <ProgressBar value={progress} />
                             </TableCell>
 
-                            <TableCell className="text-right text-red-600 tabular-nums">
-                              {formatNumber(toNumber(item.total_rejected))}
-                            </TableCell>
-
-                            <TableCell className="text-right text-amber-600 tabular-nums">
-                              {formatNumber(toNumber(item.total_not_approved))}
-                            </TableCell>
-
-                            <TableCell className="text-right tabular-nums">
-                              {formatNumber(toNumber(item.jumlah_zona))}
-                            </TableCell>
-
-                            <TableCell className="text-right tabular-nums">
-                              {formatNumber(toNumber(item.total_surveyor))}
-                            </TableCell>
-
-                            <TableCell>{formatDate(item.tgl_mulai)}</TableCell>
-
-                            <TableCell>
-                              {formatDate(item.tgl_selesai)}
-                            </TableCell>
-
-                            <TableCell className="max-w-[240px] whitespace-normal">
-                              {item.nama_perusahaan ?? "-"}
-                            </TableCell>
-
-                            <TableCell>
-                              {item.penanggung_jawab ?? "-"}
-                            </TableCell>
-
-                            <TableCell className="max-w-[240px] whitespace-normal text-xs">
-                              {item.nomor_kontrak ?? "-"}
+                            {/* ANGGARAN */}
+                            <TableCell className="text-right font-semibold tabular-nums">
+                              {formatRupiah(group.anggaran)}
                             </TableCell>
                           </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
 
-              {/* PAGINATION */}
+                          {/* DETAIL KABUPATEN */}
+                          {isExpanded && (
+                            <TableRow key={`${group.key}-detail`}>
+                              <TableCell
+                                colSpan={8}
+                                className="bg-muted/20 p-0"
+                              >
+                                <div className="space-y-4 p-4 md:p-6">
+                                  {/* HEADER DETAIL */}
+                                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                    <div>
+                                      <div className="flex items-center gap-2">
+                                        <MapPin className="size-4 text-blue-600" />
+                                        <h3 className="font-bold">
+                                          Rincian Kabupaten
+                                        </h3>
+                                      </div>
 
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <p className="text-sm text-muted-foreground">
-                  Menampilkan{" "}
-                  {filteredData.length === 0
+                                      <p className="mt-1 text-xs text-muted-foreground">
+                                        {group.nama_perusahaan} ·{" "}
+                                        {group.nomor_kontrak}
+                                      </p>
+                                    </div>
+
+                                    <Badge variant="outline">
+                                      {group.details.length} Data Kabupaten
+                                    </Badge>
+                                  </div>
+
+                                  {/* RINGKASAN KONTRAK */}
+                                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                    <div className="rounded-lg border bg-background p-3">
+                                      <p className="text-xs text-muted-foreground">
+                                        Target Titik
+                                      </p>
+                                      <p className="mt-1 text-lg font-bold">
+                                        {formatNumber(group.target_titik)}
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border bg-background p-3">
+                                      <p className="text-xs text-muted-foreground">
+                                        Titik Disetujui
+                                      </p>
+                                      <p className="mt-1 text-lg font-bold text-emerald-700">
+                                        {formatNumber(group.total_approved)}
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border bg-background p-3">
+                                      <p className="text-xs text-muted-foreground">
+                                        Titik Ditolak
+                                      </p>
+                                      <p className="mt-1 text-lg font-bold text-red-600">
+                                        {formatNumber(group.total_rejected)}
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border bg-background p-3">
+                                      <p className="text-xs text-muted-foreground">
+                                        Progress Kontrak
+                                      </p>
+                                      <p className="mt-1 text-lg font-bold text-blue-700">
+                                        {formatPercent(progress)}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {/* TABEL RINCIAN */}
+                                  <div className="overflow-x-auto rounded-lg border bg-background">
+                                    <Table>
+                                      <TableHeader>
+                                        <TableRow className="bg-muted/50">
+                                          <TableHead className="w-[55px]">
+                                            No
+                                          </TableHead>
+                                          <TableHead className="min-w-[180px]">
+                                            Kabupaten
+                                          </TableHead>
+                                          <TableHead className="min-w-[120px]">
+                                            No. Berkas
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Target
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Disetujui
+                                          </TableHead>
+                                          <TableHead className="min-w-[150px]">
+                                            Progress
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Ditolak
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Belum Disetujui
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Zona
+                                          </TableHead>
+                                          <TableHead className="text-right">
+                                            Surveyor
+                                          </TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+
+                                      <TableBody>
+                                        {group.details.map(
+                                          (item, detailIndex) => {
+                                            const target = toNumber(
+                                              item.target_titik,
+                                            );
+                                            const approved = toNumber(
+                                              item.total_approved,
+                                            );
+
+                                            const detailProgress =
+                                              target > 0
+                                                ? (approved / target) * 100
+                                                : 0;
+
+                                            return (
+                                              <TableRow
+                                                key={`${item.no_berkas}-${item.berkas_id}-${detailIndex}`}
+                                              >
+                                                <TableCell>
+                                                  {detailIndex + 1}
+                                                </TableCell>
+
+                                                <TableCell className="font-medium">
+                                                  {item.Kabupaten ?? "-"}
+                                                </TableCell>
+
+                                                <TableCell className="text-xs">
+                                                  {item.no_berkas ?? "-"}
+                                                </TableCell>
+
+                                                <TableCell className="text-right tabular-nums">
+                                                  {formatNumber(target)}
+                                                </TableCell>
+
+                                                <TableCell className="text-right font-semibold text-emerald-700 tabular-nums">
+                                                  {formatNumber(approved)}
+                                                </TableCell>
+
+                                                <TableCell>
+                                                  <ProgressBar
+                                                    value={detailProgress}
+                                                  />
+                                                </TableCell>
+
+                                                <TableCell className="text-right text-red-600 tabular-nums">
+                                                  {formatNumber(
+                                                    toNumber(
+                                                      item.total_rejected,
+                                                    ),
+                                                  )}
+                                                </TableCell>
+
+                                                <TableCell className="text-right text-amber-600 tabular-nums">
+                                                  {formatNumber(
+                                                    toNumber(
+                                                      item.total_not_approved,
+                                                    ),
+                                                  )}
+                                                </TableCell>
+
+                                                <TableCell className="text-right tabular-nums">
+                                                  {formatNumber(
+                                                    toNumber(item.jumlah_zona),
+                                                  )}
+                                                </TableCell>
+
+                                                <TableCell className="text-right tabular-nums">
+                                                  {formatNumber(
+                                                    toNumber(
+                                                      item.total_surveyor,
+                                                    ),
+                                                  )}
+                                                </TableCell>
+                                              </TableRow>
+                                            );
+                                          },
+                                        )}
+                                      </TableBody>
+                                    </Table>
+                                  </div>
+
+                                  {/* INFORMASI KONTRAK */}
+                                  <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:justify-between">
+                                    <p>
+                                      Tanggal Mulai:{" "}
+                                      {formatDate(group.tgl_mulai)}
+                                    </p>
+                                    <p>
+                                      Tanggal Selesai:{" "}
+                                      {formatDate(group.tgl_selesai)}
+                                    </p>
+                                    <p>
+                                      Anggaran: {formatRupiah(group.anggaran)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </Fragment>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* PAGINATION */}
+            {/* PAGINATION */}
+            <div className="flex flex-col justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
+              <div className="text-sm text-muted-foreground">
+                Menampilkan{" "}
+                <span className="font-semibold text-foreground">
+                  {contractGroups.length === 0
                     ? 0
-                    : (currentPage - 1) * PAGE_SIZE + 1}
+                    : (currentPage - 1) * pageSize + 1}
                   {" - "}
-                  {Math.min(currentPage * PAGE_SIZE, filteredData.length)}
-                  {" dari "}
-                  {formatNumber(filteredData.length)} data
-                </p>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((page) => page - 1)}
-                    className="rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-40"
-                  >
-                    Sebelumnya
-                  </button>
-
-                  <span className="text-sm font-semibold tabular-nums">
-                    {currentPage} / {totalPages}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setCurrentPage((page) => page + 1)}
-                    className="rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-40"
-                  >
-                    Berikutnya
-                  </button>
-                </div>
+                  {Math.min(currentPage * pageSize, contractGroups.length)}
+                </span>
+                {" dari "}
+                <span className="font-semibold text-foreground">
+                  {formatNumber(contractGroups.length)}
+                </span>
+                {" kontrak"}
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => {
+                    setCurrentPage((page) => page - 1);
+                    setSelectedContract(null);
+                  }}
+                  className="rounded-md border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span className="flex items-center gap-1">
+                    <ChevronLeft className="size-4" />
+                    Sebelumnya
+                  </span>
+                </button>
+
+                <span className="min-w-[65px] text-center text-sm font-semibold tabular-nums">
+                  {currentPage} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => {
+                    setCurrentPage((page) => page + 1);
+                    setSelectedContract(null);
+                  }}
+                  className="rounded-md border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span className="flex items-center gap-1">
+                    Berikutnya
+                    <ChevronRight className="size-4" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* FOOTER */}
 
       <div className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>Monitoring Progress ILASPP</p>
 
-        <p>{response?.total ?? data.length} data tersedia dari API</p>
+        <p>{formatNumber(data.length)} data tersedia</p>
       </div>
     </main>
   );
