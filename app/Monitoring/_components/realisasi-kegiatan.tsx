@@ -382,6 +382,8 @@ export default function RealisasiKegiatan({
     return Array.from(stageMap.values()).sort((a, b) => a.urutan - b.urutan);
   }, [contracts]);
 
+  console.log(stages);
+
   // ====================================================
   // INDEX PENCARIAN
   // Dihitung sekali saat data berubah, jadi saat filter

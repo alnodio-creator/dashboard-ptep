@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CircleCheck, CircleX } from "lucide-react";
 
 import type { KontrakIlaspp, Tahapan } from "@/lib/monitoring/types";
+import { getZonaCapaian } from "@/lib/monitoring/zona";
 
 // ======================================================
 // CONSTANTS
@@ -123,7 +124,9 @@ function PrintStageTd({ stage }: { stage?: Tahapan }) {
   }
 
   const isPoint = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
-  const isZone = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
+  const zona = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id)
+    ? getZonaCapaian(stage)
+    : null;
 
   return (
     <td style={printCell}>
@@ -138,10 +141,14 @@ function PrintStageTd({ stage }: { stage?: Tahapan }) {
         </div>
       )}
 
-      {isZone && (
+      {zona && (
         <div>
-          Zona: {formatNumber(toNumber(stage.std_sesuai))}/
-          {formatNumber(toNumber(stage.jumlah_zona))}
+          Zona: {formatNumber(zona.sesuai)}/{formatNumber(zona.jumlah)}
+          {zona.sumber && (
+            <div style={{ fontSize: 12, color: "#6b7280" }}>
+              Sumber: {zona.sumber}
+            </div>
+          )}
         </div>
       )}
 

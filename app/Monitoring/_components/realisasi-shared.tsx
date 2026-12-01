@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TableCell } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { Tahapan } from "@/lib/monitoring/types";
+import { getZonaCapaian } from "@/lib/monitoring/zona";
 
 // ======================================================
 // CONSTANTS
@@ -106,6 +107,13 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
 
 const STATUS_BADGE_FALLBACK =
   "border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400";
+
+const SUMBER_ZONA_BADGE_CLASS: Record<string, string> = {
+  "Data Final Zona":
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400",
+  "Data Progress Zona":
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400",
+};
 
 // ======================================================
 // HOOK: DEBOUNCE
@@ -252,6 +260,7 @@ export const StageCell = memo(function StageCell({
   const value = toNumber(stage.realisasi);
   const isPointStage = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
   const isPointStage2 = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
+  const zona = isPointStage2 ? getZonaCapaian(stage) : null;
 
   return (
     <TableCell className="min-w-60 border-l p-2 align-top">
@@ -310,17 +319,28 @@ export const StageCell = memo(function StageCell({
               </span>
             </div>
           </div>
-        ) : isPointStage2 ? (
+        ) : zona ? (
           <div className="flex flex-col items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
             <div className="flex items-center gap-1.5 text-xs">
               <span className="text-muted-foreground">
                 Zona Std sesuai / Jumlah Zona
               </span>
               <span className="font-bold tabular-nums">
-                {formatNumber(toNumber(stage.std_sesuai))}/
-                {formatNumber(toNumber(stage.jumlah_zona))}
+                {formatNumber(zona.sesuai)}/{formatNumber(zona.jumlah)}
               </span>
             </div>
+
+            {zona.sumber && (
+              <Badge
+                variant="outline"
+                className={cn(
+                  "px-1.5 py-0 text-[9px] font-medium leading-4",
+                  SUMBER_ZONA_BADGE_CLASS[zona.sumber] ?? STATUS_BADGE_FALLBACK,
+                )}
+              >
+                Sumber: {zona.sumber}
+              </Badge>
+            )}
 
             <div className="flex items-center gap-2 text-[10px]">
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">

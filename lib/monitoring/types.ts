@@ -6,6 +6,11 @@
 // REALISASI TAHAPAN (dipakai kegiatan & kontrak)
 // ======================================================
 
+export type SumberDataZona =
+  | "Data Final Zona"
+  | "Data Progress Zona"
+  | "BELUM ADA DATA ZONA";
+
 export type Tahapan = {
   tahapan_kegiatan_id: number;
   nama_tahapan: string;
@@ -16,9 +21,14 @@ export type Tahapan = {
   tidak_sesuai: number;
   belum_diperiksa: number;
   target_titik: number | null;
-  // Dari SQL berupa TEXT (hasil COUNT::TEXT)
+  // Realisasi kegiatan: TEXT (COUNT::TEXT); realisasi kontrak: INTEGER
   jumlah_zona: string | number | null;
   std_sesuai: string | number | null;
+  // ZONA TAHAP 5 (4, 11, 18, 26) — hanya dari query realisasi kontrak
+  sumber_data_zona?: SumberDataZona | null;
+  jumlah_zona_progress?: number | null;
+  zona_progress_std_sesuai?: number | null;
+  zona_progress_std_khusus?: number | null;
   total_approved: number | null;
   realisasi: number | null;
   // TIMELINE
