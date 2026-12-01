@@ -1,10 +1,13 @@
-import DetailPresentasePerusahaan from "../_components-ilaspp/revisi-detail-persentase";
+import { getRealisasiKontrakIlaspp } from "@/lib/monitoring/sql/realisasi-kontrak";
 
-export const dynamic = "force-dynamic";
-export default function Page() {
+import RealisasiKontrak from "../_components/realisasi-kontrak";
+
+export default async function Page() {
+  const contracts = await getRealisasiKontrakIlaspp();
+
   return (
     <main className="w-full min-w-0 max-w-full overflow-x-hidden">
-      <DetailPresentasePerusahaan />
+      <RealisasiKontrak contracts={contracts} />
     </main>
   );
 }
