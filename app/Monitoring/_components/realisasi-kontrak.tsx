@@ -55,15 +55,53 @@ import {
   SEARCH_DEBOUNCE_MS,
   STAGE_POINT_IDS,
   STAGE_POINT_IDS2,
-  StageCell,
+  StageCellKontrak,
   SummaryCard,
+  TimelineBerkasInfo,
   formatNumber,
   formatPercent,
   getProgressTextColor,
+  getTimelineBerkas,
   normalize,
   toNumber,
   useDebounce,
 } from "./realisasi-shared";
+
+// ======================================================
+// REALISASI BAR (label + persen + minibar)
+// ======================================================
+
+const RealisasiBar = memo(function RealisasiBar({
+  label,
+  value,
+  size = "sm",
+}: {
+  label: string;
+  value: string | number | null | undefined;
+  size?: "xs" | "sm";
+}) {
+  const number = toNumber(value);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] text-muted-foreground">{label}</span>
+
+        <span
+          className={cn(
+            "font-bold tabular-nums",
+            size === "xs" ? "text-xs" : "text-sm",
+            getProgressTextColor(number),
+          )}
+        >
+          {value != null ? formatPercent(number) : "-"}
+        </span>
+      </div>
+
+      <MiniBar value={number} className="h-1.5" />
+    </div>
+  );
+});
 
 // ======================================================
 // COMPANY CELL (kolom No + Perusahaan, rowSpan)
@@ -78,8 +116,6 @@ const CompanyCell = memo(function CompanyCell({
   rowSpan: number;
   number: number;
 }) {
-  const realisasi = toNumber(contract.realisasi_fisik);
-
   return (
     <>
       <TableCell
@@ -119,25 +155,17 @@ const CompanyCell = memo(function CompanyCell({
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] text-muted-foreground">
-                Realisasi Fisik Perusahaan
-              </p>
+          <RealisasiBar
+            label="Realisasi QC Perusahaan"
+            value={contract.realisasi_qc}
+            size="xs"
+          />
 
-              <span
-                className={`text-xs font-bold tabular-nums ${getProgressTextColor(
-                  realisasi,
-                )}`}
-              >
-                {contract.realisasi_fisik != null
-                  ? formatPercent(realisasi)
-                  : "-"}
-              </span>
-            </div>
-
-            <MiniBar value={realisasi} className="h-1.5" />
-          </div>
+          <RealisasiBar
+            label="Realisasi Fisik Perusahaan"
+            value={contract.realisasi_fisik}
+            size="xs"
+          />
         </div>
       </TableCell>
     </>
@@ -164,7 +192,10 @@ const RecordRow = memo(function RecordRow({
     [record.tahapan],
   );
 
-  const progress = toNumber(record.realisasi_fisik);
+  const timeline = useMemo(
+    () => getTimelineBerkas(record.tahapan ?? []),
+    [record.tahapan],
+  );
 
   return (
     <TableRow className="hover:bg-muted/30">
@@ -201,29 +232,20 @@ const RecordRow = memo(function RecordRow({
             </Badge>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] text-muted-foreground">
-                Realisasi Fisik
-              </span>
+          <RealisasiBar label="Realisasi QC" value={record.realisasi_qc} />
 
-              <span
-                className={`text-sm font-bold tabular-nums ${getProgressTextColor(
-                  progress,
-                )}`}
-              >
-                {formatPercent(progress)}
-              </span>
-            </div>
+          <RealisasiBar
+            label="Realisasi Fisik"
+            value={record.realisasi_fisik}
+          />
 
-            <MiniBar value={progress} className="h-1.5" />
-          </div>
+          <TimelineBerkasInfo timeline={timeline} />
         </div>
       </TableCell>
 
       {/* TAHAPAN */}
       {stages.map((definition) => (
-        <StageCell
+        <StageCellKontrak
           key={definition.tahapan_kegiatan_id}
           stage={stageMap.get(definition.tahapan_kegiatan_id)}
         />

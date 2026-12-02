@@ -9,6 +9,7 @@
 export type SumberDataZona =
   | "Data Final Zona"
   | "Data Progress Zona"
+  | "Data Zona Belum Tersedia"
   | "BELUM ADA DATA ZONA";
 
 export type Tahapan = {
@@ -30,7 +31,12 @@ export type Tahapan = {
   zona_progress_std_sesuai?: number | null;
   zona_progress_std_khusus?: number | null;
   total_approved: number | null;
-  realisasi: number | null;
+  // Realisasi kontrak: berisi realisasi QC tahapan (NUMERIC -> bisa string)
+  realisasi: string | number | null;
+  // REALISASI FISIK TAHAPAN (upload file) — hanya dari query realisasi kontrak
+  jumlah_file?: number | null;
+  jumlah_terupload?: number | null;
+  realisasi_fisik?: string | number | null;
   // TIMELINE
   masuk_tahapan_at: string | null;
   keluar_tahapan_at: string | null;
@@ -86,7 +92,11 @@ export type BerkasKontrak = {
   kode_kegiatan: string;
   skala: string;
   kabupaten: string;
-  realisasi_fisik: number;
+  // Σ (persen file terunggah tahapan × bobot)
+  realisasi_fisik: string | number | null;
+  seluruh_tahapan_selesai_fisik: boolean;
+  // Σ (persen checklist tahapan × bobot)
+  realisasi_qc: string | number | null;
   seluruh_tahapan_selesai: boolean;
   tahapan: Tahapan[];
 };
@@ -94,10 +104,12 @@ export type BerkasKontrak = {
 export type KontrakIlaspp = {
   nama_perusahaan: string;
   no_kontrak: string;
-  anggaran: number;
+  anggaran: string | number;
   kanwilid: string;
   total_berkas: number;
-  realisasi_fisik: string | number;
+  realisasi_fisik: string | number | null;
+  seluruh_berkas_selesai_fisik: boolean;
+  realisasi_qc: string | number | null;
   seluruh_berkas_selesai: boolean;
   detail: BerkasKontrak[];
 };
