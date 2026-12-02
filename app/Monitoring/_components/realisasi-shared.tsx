@@ -4,7 +4,7 @@
 // (realisasi-kegiatan.tsx dan realisasi-kontrak.tsx).
 
 import { memo, useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2 } from "lucide-react";
+import { CalendarDays, CheckCircle2, FileUp, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -101,6 +101,8 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
     "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400",
   "TEPAT WAKTU":
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400",
+  "ON PROGRESS":
+    "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-400",
   "JADWAL BELUM TERSEDIA":
     "border-gray-200 bg-gray-100 text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400",
 };
@@ -244,6 +246,108 @@ const TimelineRow = memo(function TimelineRow({
   );
 });
 
+// Capaian checklist / titik / zona per tahapan.
+// Dipakai oleh StageCell (kegiatan) dan StageCellKontrak (kontrak).
+const StageCapaian = memo(function StageCapaian({ stage }: { stage: Tahapan }) {
+  const isPointStage = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
+  const isPointStage2 = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
+  const zona = isPointStage2 ? getZonaCapaian(stage) : null;
+
+  return isPointStage ? (
+    <div className="flex flex-col items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+      <div className="flex items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">Titik disetujui / Target</span>
+
+        <span className="font-bold tabular-nums">
+          {formatNumber(toNumber(stage.total_approved))}/
+          {formatNumber(toNumber(stage.target_titik))}
+        </span>
+
+        {toNumber(stage.target_titik) > 0 &&
+          Math.min(
+            toNumber(stage.total_approved) / toNumber(stage.target_titik),
+            1,
+          ) >= 1 && (
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-semibold text-emerald-600">
+                100%
+              </span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            </div>
+          )}
+      </div>
+
+      <ChecklistSummaryText stage={stage} />
+    </div>
+  ) : zona ? (
+    <div className="flex flex-col items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+      <div className="flex items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">
+          Zona Std sesuai / Jumlah Zona
+        </span>
+        <span className="font-bold tabular-nums">
+          {formatNumber(zona.sesuai)}/{formatNumber(zona.jumlah)}
+        </span>
+      </div>
+
+      {zona.sumber && (
+        <Badge
+          variant="outline"
+          className={cn(
+            "px-1.5 py-0 text-[9px] font-medium leading-4",
+            SUMBER_ZONA_BADGE_CLASS[zona.sumber] ?? STATUS_BADGE_FALLBACK,
+          )}
+        >
+          Sumber: {zona.sumber}
+        </Badge>
+      )}
+
+      <ChecklistSummaryText stage={stage} />
+    </div>
+  ) : (
+    <div className="grid grid-cols-3 gap-1">
+      <div className="rounded border bg-emerald-50/70 px-1 py-1 text-center dark:bg-emerald-950/20">
+        <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+          {stage.sesuai}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Sesuai</p>
+      </div>
+
+      <div className="rounded border bg-red-50/70 px-1 py-1 text-center dark:bg-red-950/20">
+        <p className="text-xs font-bold text-red-700 dark:text-red-400">
+          {stage.tidak_sesuai}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Tidak sesuai</p>
+      </div>
+
+      <div className="rounded border bg-blue-50/70 px-1 py-1 text-center dark:bg-blue-950/20">
+        <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
+          {stage.sesuai}/{stage.total_checklist}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Keseluruhan</p>
+      </div>
+    </div>
+  );
+});
+
+function ChecklistSummaryText({ stage }: { stage: Tahapan }) {
+  return (
+    <div className="flex items-center gap-2 text-[10px]">
+      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+        ✓ {stage.sesuai} Sesuai
+      </span>
+
+      <span className="font-semibold text-red-600 dark:text-red-400">
+        ✕ {stage.tidak_sesuai} Tidak sesuai
+      </span>
+
+      <span className="font-semibold text-muted-foreground">
+        {stage.sesuai}/{stage.total_checklist} Keseluruhan
+      </span>
+    </div>
+  );
+}
+
 export const StageCell = memo(function StageCell({
   stage,
 }: {
@@ -258,9 +362,6 @@ export const StageCell = memo(function StageCell({
   }
 
   const value = toNumber(stage.realisasi);
-  const isPointStage = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
-  const isPointStage2 = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
-  const zona = isPointStage2 ? getZonaCapaian(stage) : null;
 
   return (
     <TableCell className="min-w-60 border-l p-2 align-top">
@@ -279,107 +380,7 @@ export const StageCell = memo(function StageCell({
         </div>
 
         {/* CAPAIAN */}
-        {isPointStage ? (
-          <div className="flex flex-col items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground">
-                Titik disetujui / Target
-              </span>
-
-              <span className="font-bold tabular-nums">
-                {formatNumber(toNumber(stage.total_approved))}/
-                {formatNumber(toNumber(stage.target_titik))}
-              </span>
-
-              {toNumber(stage.target_titik) > 0 &&
-                Math.min(
-                  toNumber(stage.total_approved) / toNumber(stage.target_titik),
-                  1,
-                ) >= 1 && (
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-semibold text-emerald-600">
-                      100%
-                    </span>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                  </div>
-                )}
-            </div>
-
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                ✓ {stage.sesuai} Sesuai
-              </span>
-
-              <span className="font-semibold text-red-600 dark:text-red-400">
-                ✕ {stage.tidak_sesuai} Tidak sesuai
-              </span>
-
-              <span className="font-semibold text-muted-foreground">
-                {stage.sesuai}/{stage.total_checklist} Keseluruhan
-              </span>
-            </div>
-          </div>
-        ) : zona ? (
-          <div className="flex flex-col items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground">
-                Zona Std sesuai / Jumlah Zona
-              </span>
-              <span className="font-bold tabular-nums">
-                {formatNumber(zona.sesuai)}/{formatNumber(zona.jumlah)}
-              </span>
-            </div>
-
-            {zona.sumber && (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "px-1.5 py-0 text-[9px] font-medium leading-4",
-                  SUMBER_ZONA_BADGE_CLASS[zona.sumber] ?? STATUS_BADGE_FALLBACK,
-                )}
-              >
-                Sumber: {zona.sumber}
-              </Badge>
-            )}
-
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                ✓ {stage.sesuai} Sesuai
-              </span>
-
-              <span className="font-semibold text-red-600 dark:text-red-400">
-                ✕ {stage.tidak_sesuai} Tidak sesuai
-              </span>
-
-              <span className="font-semibold text-muted-foreground">
-                {stage.sesuai}/{stage.total_checklist} Keseluruhan
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-1">
-            <div className="rounded border bg-emerald-50/70 px-1 py-1 text-center dark:bg-emerald-950/20">
-              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                {stage.sesuai}
-              </p>
-              <p className="text-[9px] text-muted-foreground">Sesuai</p>
-            </div>
-
-            <div className="rounded border bg-red-50/70 px-1 py-1 text-center dark:bg-red-950/20">
-              <p className="text-xs font-bold text-red-700 dark:text-red-400">
-                {stage.tidak_sesuai}
-              </p>
-              <p className="text-[9px] text-muted-foreground">Tidak sesuai</p>
-            </div>
-
-            <div className="rounded border bg-blue-50/70 px-1 py-1 text-center dark:bg-blue-950/20">
-              <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
-                {stage.sesuai}/{stage.total_checklist}
-              </p>
-              <p className="text-[9px] text-muted-foreground">Keseluruhan</p>
-            </div>
-          </div>
-        )}
+        <StageCapaian stage={stage} />
 
         {/* TIMELINE */}
         <div className="space-y-1.5 border-t pt-2">
@@ -405,6 +406,256 @@ export const StageCell = memo(function StageCell({
         </div>
       </div>
     </TableCell>
+  );
+});
+
+// ======================================================
+// STAGE CELL KONTRAK (halaman detail-persentase-perusahaan)
+// Realisasi QC + capaian checklist, lalu Realisasi Fisik
+// (jumlah_terupload / jumlah_file). Timeline sementara di-hide.
+// ======================================================
+
+// Panel bertepi untuk memisahkan blok Realisasi QC dan Realisasi Fisik.
+const SECTION_TONE = {
+  indigo: {
+    wrap: "border-indigo-200 dark:border-indigo-900",
+    head: "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300",
+  },
+  teal: {
+    wrap: "border-teal-200 dark:border-teal-900",
+    head: "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-300",
+  },
+} as const;
+
+function StageSection({
+  title,
+  icon: Icon,
+  tone,
+  children,
+}: {
+  title: string;
+  icon: React.ElementType;
+  tone: keyof typeof SECTION_TONE;
+  children: React.ReactNode;
+}) {
+  const color = SECTION_TONE[tone];
+
+  return (
+    <section className={cn("overflow-hidden rounded-md border", color.wrap)}>
+      <div
+        className={cn(
+          "flex items-center gap-1.5 border-b px-2 py-1 text-[10px] font-bold uppercase tracking-wide",
+          color.head,
+        )}
+      >
+        <Icon className="size-3 shrink-0" />
+        {title}
+      </div>
+
+      <div className="space-y-2 p-2">{children}</div>
+    </section>
+  );
+}
+
+export const StageCellKontrak = memo(function StageCellKontrak({
+  stage,
+}: {
+  stage?: Tahapan;
+}) {
+  if (!stage) {
+    return (
+      <TableCell className="min-w-70 border-l text-center align-middle">
+        <span className="text-xs text-muted-foreground">-</span>
+      </TableCell>
+    );
+  }
+
+  const realisasiQc = toNumber(stage.realisasi);
+  const realisasiFisik = toNumber(stage.realisasi_fisik);
+  const jumlahFile = toNumber(stage.jumlah_file);
+  const jumlahTerupload = toNumber(stage.jumlah_terupload);
+  const adaFile = stage.jumlah_file != null;
+
+  return (
+    <TableCell className="min-w-60 border-l p-2 align-top">
+      <div className="space-y-2.5">
+        <div className="flex justify-center">
+          <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            Tahapan {stage.nama_tahapan}
+          </span>
+        </div>
+
+        {/* ================= REALISASI QC ================= */}
+        <StageSection title="Realisasi QC" icon={ShieldCheck} tone="indigo">
+          {stage.realisasi != null ? (
+            <ProgressBar value={realisasiQc} compact />
+          ) : (
+            <p className="text-xs text-muted-foreground">-</p>
+          )}
+
+          <StageCapaian stage={stage} />
+        </StageSection>
+
+        {/* ============== REALISASI FISIK (upload file) ============== */}
+        <StageSection title="Realisasi Fisik" icon={FileUp} tone="teal">
+          {adaFile ? (
+            <>
+              <ProgressBar value={realisasiFisik} compact />
+
+              <div className="grid grid-cols-3 gap-1">
+                <div className="rounded border bg-emerald-50/70 px-1 py-1 text-center dark:bg-emerald-950/20">
+                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    {formatNumber(jumlahTerupload)}
+                  </p>
+                  <p className="text-[9px] text-muted-foreground">Terunggah</p>
+                </div>
+
+                <div className="rounded border bg-red-50/70 px-1 py-1 text-center dark:bg-red-950/20">
+                  <p className="text-xs font-bold text-red-700 dark:text-red-400">
+                    {formatNumber(Math.max(jumlahFile - jumlahTerupload, 0))}
+                  </p>
+                  <p className="text-[9px] text-muted-foreground">
+                    Belum diunggah
+                  </p>
+                </div>
+
+                <div className="rounded border bg-blue-50/70 px-1 py-1 text-center dark:bg-blue-950/20">
+                  <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
+                    {formatNumber(jumlahTerupload)}/{formatNumber(jumlahFile)}
+                  </p>
+                  <p className="text-[9px] text-muted-foreground">
+                    Keseluruhan
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-[10px] text-muted-foreground">
+              Tidak ada file wajib pada tahapan ini
+            </p>
+          )}
+        </StageSection>
+
+        {/* TIMELINE (di-hide sementara)
+        <div className="space-y-1.5 border-t pt-2">
+          <p className="text-[9px] font-bold tracking-wide text-muted-foreground">
+            TIMELINE TAHAPAN
+          </p>
+
+          <TimelineRow
+            label="Masuk Tahapan pada"
+            deadline={stage.tgl_mulai_timeline}
+            actual={stage.masuk_tahapan_at}
+            status={stage.status_mulai}
+            tone="blue"
+          />
+
+          <TimelineRow
+            label="Keluar Tahapan pada"
+            deadline={stage.tgl_selesai_timeline}
+            actual={stage.keluar_tahapan_at}
+            status={stage.status_selesai}
+            tone="emerald"
+          />
+        </div>
+        */}
+      </div>
+    </TableCell>
+  );
+});
+
+// ======================================================
+// TIMELINE BERKAS (tahap 1 s.d. tahap Pelaporan)
+// ======================================================
+
+export type TimelineBerkas = {
+  mulai: string | null;
+  selesai: string | null;
+  aktualSelesai: string | null;
+  status: string;
+};
+
+function toDateOnly(value: string | null | undefined) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+/**
+ * Mulai   : tgl_mulai_timeline tahapan pertama (urutan terkecil).
+ * Selesai : tgl_selesai_timeline tahapan "Pelaporan"
+ *           (fallback: tahapan terakhir yang punya jadwal).
+ * Status  : dibandingkan dengan keluar_tahapan_at tahap Pelaporan,
+ *           atau dengan hari ini bila tahap Pelaporan belum selesai.
+ */
+export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
+  const sorted = [...tahapan]
+    .filter((s) => !FINISHED_STAGE_IDS.has(s.tahapan_kegiatan_id))
+    .sort((a, b) => a.urutan - b.urutan);
+
+  const first = sorted[0];
+  const last =
+    sorted.find((s) => normalize(s.nama_tahapan).includes("pelaporan")) ??
+    [...sorted].reverse().find((s) => s.tgl_selesai_timeline) ??
+    sorted[sorted.length - 1];
+
+  const mulai = first?.tgl_mulai_timeline ?? null;
+  const selesai = last?.tgl_selesai_timeline ?? null;
+  const aktualSelesai = last?.keluar_tahapan_at ?? null;
+
+  const deadline = toDateOnly(selesai);
+  const aktual = toDateOnly(aktualSelesai);
+
+  let status: string;
+  if (!deadline) {
+    status = "JADWAL BELUM TERSEDIA";
+  } else if (aktual) {
+    status = aktual <= deadline ? "TEPAT WAKTU" : "TERLAMBAT";
+  } else {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    status = today > deadline ? "TERLAMBAT" : "ON PROGRESS";
+  }
+
+  return { mulai, selesai, aktualSelesai, status };
+}
+
+export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
+  timeline,
+}: {
+  timeline: TimelineBerkas;
+}) {
+  return (
+    <div className="space-y-1 rounded-md border bg-muted/20 px-2 py-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1 text-[10px] font-semibold">
+          <CalendarDays className="size-3 text-blue-600" />
+          Timeline
+        </span>
+
+        <Badge
+          variant="outline"
+          className={cn(
+            "whitespace-nowrap px-1 py-0 text-[8px] font-medium leading-4",
+            STATUS_BADGE_CLASS[timeline.status] || STATUS_BADGE_FALLBACK,
+          )}
+        >
+          {timeline.status}
+        </Badge>
+      </div>
+
+      <p className="text-[10px] tabular-nums text-muted-foreground">
+        {formatDate(timeline.mulai)} s.d. {formatDate(timeline.selesai)}
+      </p>
+
+      {timeline.aktualSelesai && (
+        <p className="text-[9px] text-muted-foreground">
+          Pelaporan selesai: {formatDate(timeline.aktualSelesai)}
+        </p>
+      )}
+    </div>
   );
 });
 

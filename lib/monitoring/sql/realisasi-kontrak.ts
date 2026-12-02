@@ -15,6 +15,11 @@ import type { KontrakIlaspp } from "@/lib/monitoring/types";
  *  - "Data Final Zona"    : peta_znt                -> std_sesuai / jumlah_zona
  *  - "Data Progress Zona" : statistik_progress_zona -> (zona_progress_std_sesuai
  *                           + zona_progress_std_khusus) / jumlah_zona_progress
+ *
+ * Dua jenis realisasi:
+ *  - realisasi_qc    : Σ (persen checklist/titik/zona tahapan × bobot)
+ *  - realisasi_fisik : Σ (persen file terunggah tahapan × bobot)
+ *                      (jumlah_terupload / jumlah_file per tahapan)
  */
 async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
   const data = await prismaPenilaianTanah.$queryRaw<unknown[]>`
@@ -56,6 +61,73 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
             AND b.no_berkas <> '01/2026/0071'
             AND b.deleted_at IS NULL
             AND k.nama_anggaran = 'PHLN'
+      ),
+
+      -- ============================================
+      -- 1a. MASTER FILE WAJIB PER TAHAPAN
+      --     tahapan_id = tahapan_kegiatan_id
+      --     pihak_ketiga = TRUE -> file opsional, hanya dihitung bila sudah diunggah
+      -- ============================================
+      master_file (id, tahapan_id, param, label, by_role, pihak_ketiga) AS (
+          VALUES
+          (11,  1,  'pembuatan_znt_peta_rencana_area_kerja',              'Peta Rencana Area Kerja',                                           'gis-op',      FALSE),
+          (12,  1,  'pembuatan_znt_sk_penyelenggaraan_pembuatan_znt',     'SK Penyelenggaraan Penilaian Tanah Pembuatan Peta ZNT',             'team-leader', FALSE),
+          (13,  1,  'pembuatan_znt_surat_tugas',                          'Surat Tugas',                                                       'team-leader', FALSE),
+          (14,  1,  'pembuatan_znt_rencana_jadwal_kegiatan',              'Rencana Jadwal Kegiatan',                                           'team-leader', FALSE),
+          (15,  1,  'pembuatan_znt_ba_hasil_koordinasi',                  'Berita Acara Hasil Koordinasi',                                     'team-leader', FALSE),
+          (16,  1,  'pembuatan_znt_peta_area_kerja_disepakati',           'Peta Area Kerja yang Disepakati',                                   'gis-op',      FALSE),
+          (17,  1,  'pembuatan_znt_daftar_perlengkapan_alat_kerja',       'Daftar Alat Kerja Lapangan',                                        'team-leader', FALSE),
+          (18,  1,  'pembuatan_znt_laporan_pendahuluan',                  'Laporan Pendahuluan',                                               'team-leader', TRUE),
+          (21,  2,  'pembuatan_znt_peta_area_kerja_aoi',                  'Peta Area Kerja (AOI)',                                             'gis-op',      FALSE),
+          (22,  2,  'pembuatan_znt_delineasi_zona_awal',                  'Delineasi Zona Awal Nilai Tanah',                                   'gis-op',      FALSE),
+          (331, 33, 'pembuatan_znt_survei_batas_zona_awal',               'Survei Batas Zona Awal Nilai Tanah',                                'gis-op',      FALSE),
+          (31,  3,  'pembuatan_znt_peta_pembagian_lokasi_data_sampel',    'Peta Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah',         'team-leader', FALSE),
+          (32,  3,  'pembuatan_znt_kk_pembagian_lokasi_pengumpulan_data', 'Kertas Kerja Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah', 'team-leader', FALSE),
+          (41,  4,  'pembuatan_znt_peta_shp_sebaran_sampel',              'Titik Sampel',                                                      'gis-op',      FALSE),
+          (42,  4,  'pembuatan_znt_peta_shp_standar_deviasi',             'Simpangan Baku Relatif',                                            'gis-op',      FALSE),
+          (43,  4,  'pembuatan_znt_peta_shp_znt',                         'Zona Nilai Tanah',                                                  'gis-op',      FALSE),
+          (50,  5,  'pembuatan_znt_peta_pdf_zona_awal_nilai_tanah',       'Peta Zona Awal Nilai Tanah',                                        'team-leader', FALSE),
+          (51,  5,  'pembuatan_znt_peta_pdf_sebaran_sampel',              'Peta Sebaran Sampel Nilai Tanah',                                   'team-leader', FALSE),
+          (52,  5,  'pembuatan_znt_peta_pdf_standar_deviasi',             'Peta Simpangan Baku Relatif',                                       'team-leader', FALSE),
+          (53,  5,  'pembuatan_znt_peta_pdf_znt',                         'Peta Zona Nilai Tanah',                                             'team-leader', FALSE),
+          (54,  5,  'pembuatan_znt_ba_upload_ke_sipenta',                 'Berita Acara Unggah Peta pada Aplikasi SIPENTA',                    'team-leader', TRUE),
+          (61,  6,  'pembuatan_znt_laporan_akhir_pembuatan_znt',          'Laporan Akhir Pembuatan Peta Zona Nilai Tanah',                     'team-leader', FALSE)
+      ),
+
+      -- ============================================
+      -- 1b. FILE TERAKHIR YANG DIUNGGAH PER BERKAS + PARAM
+      -- ============================================
+      history_file_terbaru AS (
+          SELECT DISTINCT ON (hk.berkas_id, hf.param)
+              hk.berkas_id,
+              hf.param,
+              hf.created_at AS tgl_upload
+          FROM tatausaha.history_file hf
+          INNER JOIN tatausaha.history_kegiatan hk
+              ON hk.history_kegiatan_id = hf.history_kegiatan_id
+          INNER JOIN (SELECT DISTINCT berkas_id FROM berkas_list) bl
+              ON bl.berkas_id = hk.berkas_id
+          WHERE hf.param IN (SELECT param FROM master_file)
+          ORDER BY hk.berkas_id, hf.param, hf.created_at DESC
+      ),
+
+      -- ============================================
+      -- 1c. REKAP UPLOAD FILE PER BERKAS + TAHAPAN
+      -- ============================================
+      upload_per_tahapan AS (
+          SELECT
+              bl.berkas_id,
+              mf.tahapan_id AS tahapan_kegiatan_id,
+              COUNT(*) FILTER (
+                  WHERE NOT mf.pihak_ketiga OR hft.param IS NOT NULL
+              )::INT                  AS jumlah_file,
+              COUNT(hft.param)::INT   AS jumlah_terupload
+          FROM (SELECT DISTINCT berkas_id FROM berkas_list) bl
+          CROSS JOIN master_file mf
+          LEFT JOIN history_file_terbaru hft
+              ON hft.berkas_id = bl.berkas_id
+             AND hft.param     = mf.param
+          GROUP BY bl.berkas_id, mf.tahapan_id
       ),
 
       -- ============================================
@@ -299,7 +371,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
               sz.*,
               CASE
                   -- TAHAP 5: 50% checklist + 50% zona (sumber otomatis)
-                  WHEN tahapan_kegiatan_id IN (4, 11, 18, 26)
+                  WHEN sz.tahapan_kegiatan_id IN (4, 11, 18, 26)
                    AND total_checklist > 0
                    AND COALESCE(target_titik, 0) > 0
                       THEN ROUND(
@@ -311,7 +383,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                       )
 
                   -- TAHAP 4
-                  WHEN tahapan_kegiatan_id IN (3, 10, 17, 25)
+                  WHEN sz.tahapan_kegiatan_id IN (3, 10, 17, 25)
                    AND total_checklist > 0
                    AND COALESCE(target_titik, 0) > 0
                       THEN ROUND(
@@ -327,8 +399,19 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                       THEN ROUND(sesuai::NUMERIC / NULLIF(total_checklist, 0) * 100, 2)
 
                   ELSE 0
-              END AS realisasi
+              END AS realisasi_qc,
+
+              -- Realisasi fisik tahapan = file terunggah / file wajib
+              upt.jumlah_file,
+              upt.jumlah_terupload,
+              ROUND(
+                  upt.jumlah_terupload * 100.0 / NULLIF(upt.jumlah_file, 0),
+                  2
+              ) AS realisasi_fisik_tahapan
           FROM stage_zona sz
+          LEFT JOIN upload_per_tahapan upt
+              ON upt.berkas_id = sz.berkas_id
+             AND upt.tahapan_kegiatan_id = sz.tahapan_kegiatan_id
       ),
 
       -- ============================================
@@ -383,10 +466,22 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
               berkas_id, no_berkas, kode_kegiatan, skala, anggaran,
               nomor_kontrak, nama_perusahaan, namakantor, kabupaten, kanwilid,
 
-              ROUND(SUM(CASE WHEN ord <= 7 THEN realisasi * bobot / 100 ELSE 0 END), 2)
+              -- Realisasi fisik berkas: Σ (persen upload tahapan × bobot)
+              ROUND(SUM(CASE WHEN ord <= 7
+                             THEN COALESCE(realisasi_fisik_tahapan, 0) * bobot / 100
+                             ELSE 0 END), 2)
                   AS realisasi_fisik,
 
-              BOOL_AND(CASE WHEN ord <= 7 THEN realisasi = 100 ELSE TRUE END)
+              BOOL_AND(CASE WHEN ord <= 7
+                            THEN COALESCE(realisasi_fisik_tahapan, 0) = 100
+                            ELSE TRUE END)
+                  AS seluruh_tahapan_selesai_fisik,
+
+              -- Realisasi QC berkas: Σ (persen checklist tahapan × bobot)
+              ROUND(SUM(CASE WHEN ord <= 7 THEN realisasi_qc * bobot / 100 ELSE 0 END), 2)
+                  AS realisasi_qc,
+
+              BOOL_AND(CASE WHEN ord <= 7 THEN realisasi_qc = 100 ELSE TRUE END)
                   AS seluruh_tahapan_selesai,
 
               JSONB_AGG(
@@ -407,7 +502,11 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                       'jumlah_zona_progress',     jumlah_zona_progress,
                       'zona_progress_std_sesuai', zona_progress_std_sesuai,
                       'zona_progress_std_khusus', zona_progress_std_khusus,
-                      'realisasi', CASE WHEN ord = 8 AND total_checklist = 0 THEN NULL ELSE realisasi END,
+                      'realisasi',                CASE WHEN ord = 8 AND total_checklist = 0
+                                                       THEN NULL ELSE realisasi_qc END,
+                      'jumlah_file',              jumlah_file,
+                      'jumlah_terupload',         jumlah_terupload,
+                      'realisasi_fisik',          realisasi_fisik_tahapan,
                       'masuk_tahapan_at',         masuk_tahapan_at,
                       'keluar_tahapan_at',        keluar_tahapan_at,
                       'tgl_mulai_timeline',       tgl_mulai_timeline,
@@ -433,18 +532,22 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
               MAX(kanwilid)        AS kanwilid,
               MAX(anggaran)        AS anggaran,
               COUNT(*)             AS total_berkas,
-              ROUND(AVG(realisasi_fisik), 2) AS realisasi_fisik,
-              BOOL_AND(seluruh_tahapan_selesai) AS seluruh_berkas_selesai,
+              ROUND(AVG(realisasi_fisik), 2)          AS realisasi_fisik,
+              BOOL_AND(seluruh_tahapan_selesai_fisik) AS seluruh_berkas_selesai_fisik,
+              ROUND(AVG(realisasi_qc), 2)             AS realisasi_qc,
+              BOOL_AND(seluruh_tahapan_selesai)       AS seluruh_berkas_selesai,
               JSONB_AGG(
                   JSONB_BUILD_OBJECT(
-                      'berkas_id',               berkas_id,
-                      'no_berkas',               no_berkas,
-                      'kode_kegiatan',           kode_kegiatan,
-                      'skala',                   skala,
-                      'kabupaten',               kabupaten,
-                      'realisasi_fisik',         realisasi_fisik,
-                      'seluruh_tahapan_selesai', seluruh_tahapan_selesai,
-                      'tahapan',                 tahapan
+                      'berkas_id',                     berkas_id,
+                      'no_berkas',                     no_berkas,
+                      'kode_kegiatan',                 kode_kegiatan,
+                      'skala',                         skala,
+                      'kabupaten',                     kabupaten,
+                      'realisasi_fisik',               realisasi_fisik,
+                      'seluruh_tahapan_selesai_fisik', seluruh_tahapan_selesai_fisik,
+                      'realisasi_qc',                  realisasi_qc,
+                      'seluruh_tahapan_selesai',       seluruh_tahapan_selesai,
+                      'tahapan',                       tahapan
                   )
                   ORDER BY kabupaten, no_berkas
               ) AS detail
@@ -462,6 +565,8 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           kanwilid,
           total_berkas,
           realisasi_fisik,
+          seluruh_berkas_selesai_fisik,
+          realisasi_qc,
           seluruh_berkas_selesai,
           detail
       FROM company_progress
