@@ -83,6 +83,8 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           (331, 33, 'pembuatan_znt_survei_batas_zona_awal',               'Survei Batas Zona Awal Nilai Tanah',                                'gis-op',      FALSE),
           (31,  3,  'pembuatan_znt_peta_pembagian_lokasi_data_sampel',    'Peta Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah',         'team-leader', FALSE),
           (32,  3,  'pembuatan_znt_kk_pembagian_lokasi_pengumpulan_data', 'Kertas Kerja Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah', 'team-leader', FALSE),
+          (33,  3,  'pembuatan_znt_ba_kendala_lapangan', 'Berita Acara Kendala Di Lapangan', 												   'team-leader', FALSE),
+          (33,  3,  'pembuatan_znt_laporan_kemajuan', 'Laporan Kemajuan', 																	   'team-leader', FALSE),
           (41,  4,  'pembuatan_znt_peta_shp_sebaran_sampel',              'Titik Sampel',                                                      'gis-op',      FALSE),
           (42,  4,  'pembuatan_znt_peta_shp_standar_deviasi',             'Simpangan Baku Relatif',                                            'gis-op',      FALSE),
           (43,  4,  'pembuatan_znt_peta_shp_znt',                         'Zona Nilai Tanah',                                                  'gis-op',      FALSE),
@@ -92,7 +94,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           (53,  5,  'pembuatan_znt_peta_pdf_znt',                         'Peta Zona Nilai Tanah',                                             'team-leader', FALSE),
           (54,  5,  'pembuatan_znt_ba_upload_ke_sipenta',                 'Berita Acara Unggah Peta pada Aplikasi SIPENTA',                    'team-leader', TRUE),
           (61,  6,  'pembuatan_znt_laporan_akhir_pembuatan_znt',          'Laporan Akhir Pembuatan Peta Zona Nilai Tanah',                     'team-leader', FALSE)
-      ),
+          ),
 
       -- ============================================
       -- 1b. FILE TERAKHIR YANG DIUNGGAH PER BERKAS + PARAM
@@ -403,7 +405,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                       )
 
                   WHEN total_checklist > 0
-                      THEN ROUND(sesuai::NUMERIC / NULLIF(total_checklist, 0) * 100, 2)
+                      THEN ROUND(upt.jumlah_terupload::NUMERIC / NULLIF(upt.jumlah_file, 0) * 100, 2)
 
                   ELSE 0
               END AS realisasi_fisik_tahapan
