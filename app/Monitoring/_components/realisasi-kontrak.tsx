@@ -232,7 +232,10 @@ const RecordRow = memo(function RecordRow({
             </Badge>
           </div>
 
-          <RealisasiBar label="Realisasi QC" value={record.realisasi_qc} />
+          <RealisasiBar
+            label="Realisasi Kontrol Kualitas"
+            value={record.realisasi_qc}
+          />
 
           <RealisasiBar
             label="Realisasi Fisik"

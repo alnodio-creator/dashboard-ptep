@@ -565,7 +565,11 @@ export const StageCellKontrak = memo(function StageCellKontrak({
         </div>
 
         {/* ================= REALISASI QC ================= */}
-        <StageSection title="Realisasi QC" icon={ShieldCheck} tone="indigo">
+        <StageSection
+          title="Realisasi Kontrol Kualitas"
+          icon={ShieldCheck}
+          tone="indigo"
+        >
           {stage.realisasi != null ? (
             <ProgressBar value={realisasiQc} compact />
           ) : (

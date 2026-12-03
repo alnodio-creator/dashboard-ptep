@@ -385,8 +385,8 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                    AND COALESCE(target_titik, 0) > 0
                       THEN ROUND(
                           (
-                              (upt.jumlah_terupload::NUMERIC / NULLIF(upt.jumlah_file, 0) * 0.5)
-                            + (rasio_zona * 0.5)
+                              (upt.jumlah_terupload::NUMERIC / NULLIF(upt.jumlah_file, 0) * 0.05)
+                            + (rasio_zona * 0.95)
                           ) * 100,
                           2
                       )
