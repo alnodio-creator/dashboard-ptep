@@ -246,8 +246,108 @@ const TimelineRow = memo(function TimelineRow({
   );
 });
 
+// Grid Sesuai / Tidak sesuai / Keseluruhan dari checklist QC.
+const ChecklistGrid = memo(function ChecklistGrid({
+  stage,
+}: {
+  stage: Tahapan;
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      <div className="rounded border bg-emerald-50/70 px-1 py-1 text-center dark:bg-emerald-950/20">
+        <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+          {stage.sesuai}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Sesuai</p>
+      </div>
+
+      <div className="rounded border bg-red-50/70 px-1 py-1 text-center dark:bg-red-950/20">
+        <p className="text-xs font-bold text-red-700 dark:text-red-400">
+          {stage.tidak_sesuai}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Tidak sesuai</p>
+      </div>
+
+      <div className="rounded border bg-blue-50/70 px-1 py-1 text-center dark:bg-blue-950/20">
+        <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
+          {stage.sesuai}/{stage.total_checklist}
+        </p>
+        <p className="text-[9px] text-muted-foreground">Keseluruhan</p>
+      </div>
+    </div>
+  );
+});
+
+// Capaian titik (tahap 4) / zona (tahap 5) tanpa ringkasan checklist.
+// Dipakai di blok Realisasi Fisik pada StageCellKontrak.
+const StageTitikZona = memo(function StageTitikZona({
+  stage,
+}: {
+  stage: Tahapan;
+}) {
+  const isPointStage = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
+  const isPointStage2 = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
+  const zona = isPointStage2 ? getZonaCapaian(stage) : null;
+
+  if (isPointStage) {
+    const target = toNumber(stage.target_titik);
+    const approved = toNumber(stage.total_approved);
+
+    return (
+      <div className="flex flex-col items-center gap-1 rounded-md border bg-muted/20 px-2 py-1.5">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground">
+            Titik disetujui / Target
+          </span>
+          <span className="font-bold tabular-nums">
+            {formatNumber(approved)}/{formatNumber(target)}
+          </span>
+
+          {target > 0 && approved >= target && (
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-semibold text-emerald-600">
+                100%
+              </span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (zona) {
+    return (
+      <div className="flex flex-col items-center gap-1 rounded-md border bg-muted/20 px-2 py-1.5">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground">
+            Zona Std sesuai / Jumlah Zona
+          </span>
+          <span className="font-bold tabular-nums">
+            {formatNumber(zona.sesuai)}/{formatNumber(zona.jumlah)}
+          </span>
+        </div>
+
+        {zona.sumber && (
+          <Badge
+            variant="outline"
+            className={cn(
+              "px-1.5 py-0 text-[9px] font-medium leading-4",
+              SUMBER_ZONA_BADGE_CLASS[zona.sumber] ?? STATUS_BADGE_FALLBACK,
+            )}
+          >
+            Sumber: {zona.sumber}
+          </Badge>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+});
+
 // Capaian checklist / titik / zona per tahapan.
-// Dipakai oleh StageCell (kegiatan) dan StageCellKontrak (kontrak).
+// Dipakai oleh StageCell (kegiatan).
 const StageCapaian = memo(function StageCapaian({ stage }: { stage: Tahapan }) {
   const isPointStage = STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id);
   const isPointStage2 = STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id);
@@ -305,28 +405,7 @@ const StageCapaian = memo(function StageCapaian({ stage }: { stage: Tahapan }) {
       <ChecklistSummaryText stage={stage} />
     </div>
   ) : (
-    <div className="grid grid-cols-3 gap-1">
-      <div className="rounded border bg-emerald-50/70 px-1 py-1 text-center dark:bg-emerald-950/20">
-        <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-          {stage.sesuai}
-        </p>
-        <p className="text-[9px] text-muted-foreground">Sesuai</p>
-      </div>
-
-      <div className="rounded border bg-red-50/70 px-1 py-1 text-center dark:bg-red-950/20">
-        <p className="text-xs font-bold text-red-700 dark:text-red-400">
-          {stage.tidak_sesuai}
-        </p>
-        <p className="text-[9px] text-muted-foreground">Tidak sesuai</p>
-      </div>
-
-      <div className="rounded border bg-blue-50/70 px-1 py-1 text-center dark:bg-blue-950/20">
-        <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
-          {stage.sesuai}/{stage.total_checklist}
-        </p>
-        <p className="text-[9px] text-muted-foreground">Keseluruhan</p>
-      </div>
-    </div>
+    <ChecklistGrid stage={stage} />
   );
 });
 
@@ -493,7 +572,7 @@ export const StageCellKontrak = memo(function StageCellKontrak({
             <p className="text-xs text-muted-foreground">-</p>
           )}
 
-          <StageCapaian stage={stage} />
+          <ChecklistGrid stage={stage} />
         </StageSection>
 
         {/* ============== REALISASI FISIK (upload file) ============== */}
@@ -534,6 +613,9 @@ export const StageCellKontrak = memo(function StageCellKontrak({
               Tidak ada file wajib pada tahapan ini
             </p>
           )}
+
+          {/* Tahap 4 (titik) & Tahap 5 (zona) */}
+          <StageTitikZona stage={stage} />
         </StageSection>
 
         {/* TIMELINE (di-hide sementara)

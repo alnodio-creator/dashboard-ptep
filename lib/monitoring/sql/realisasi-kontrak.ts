@@ -369,6 +369,13 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
       stage_progress AS (
           SELECT
               sz.*,
+              ROUND(
+                  sesuai * 100.0 / NULLIF(total_checklist, 0),
+                  2
+              ) AS realisasi_qc,
+              -- Realisasi fisik tahapan = file terunggah / file wajib
+              upt.jumlah_file,
+              upt.jumlah_terupload,
               CASE
                   -- TAHAP 5: 50% checklist + 50% zona (sumber otomatis)
                   WHEN sz.tahapan_kegiatan_id IN (4, 11, 18, 26)
@@ -376,7 +383,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                    AND COALESCE(target_titik, 0) > 0
                       THEN ROUND(
                           (
-                              (sesuai::NUMERIC / NULLIF(total_checklist, 0) * 0.5)
+                              (upt.jumlah_terupload::NUMERIC / NULLIF(upt.jumlah_file, 0) * 0.5)
                             + (rasio_zona * 0.5)
                           ) * 100,
                           2
@@ -388,7 +395,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                    AND COALESCE(target_titik, 0) > 0
                       THEN ROUND(
                           (
-                              (sesuai::NUMERIC / NULLIF(total_checklist, 0) * 0.05)
+                              (upt.jumlah_terupload::NUMERIC / NULLIF(upt.jumlah_file, 0) * 0.05)
                             + (LEAST(COALESCE(total_approved, 0)::NUMERIC
                                      / NULLIF(target_titik, 0)::NUMERIC, 1.0) * 0.95)
                           ) * 100,
@@ -399,15 +406,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
                       THEN ROUND(sesuai::NUMERIC / NULLIF(total_checklist, 0) * 100, 2)
 
                   ELSE 0
-              END AS realisasi_qc,
-
-              -- Realisasi fisik tahapan = file terunggah / file wajib
-              upt.jumlah_file,
-              upt.jumlah_terupload,
-              ROUND(
-                  upt.jumlah_terupload * 100.0 / NULLIF(upt.jumlah_file, 0),
-                  2
-              ) AS realisasi_fisik_tahapan
+              END AS realisasi_fisik_tahapan
           FROM stage_zona sz
           LEFT JOIN upload_per_tahapan upt
               ON upt.berkas_id = sz.berkas_id
