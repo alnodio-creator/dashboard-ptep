@@ -481,7 +481,7 @@ async function queryRealisasiKegiatan(
             round(avg(fp.realisasi_fisik), 2) AS realisasi_fisik,
             bool_and(fp.seluruh_tahapan_selesai) AS seluruh_berkas_selesai,
             kcs.kontrak,
-            jsonb_agg(jsonb_build_object('berkas_id', fp.berkas_id, 'no_berkas', fp.no_berkas, 'kode_kegiatan', fp.kode_kegiatan, 'anggaran', fp.anggaran, 'nama_anggaran', fp.nama_anggaran, 'skala', fp.skala, 'kabupaten', fp.kabupaten, 'no_kontrak', fp.nomor_kontrak, 'nama_perusahaan', fp.nama_perusahaan, 'realisasi_fisik', fp.realisasi_fisik, 'seluruh_tahapan_selesai', fp.seluruh_tahapan_selesai, 'tahapan', fp.tahapan) ORDER BY fp.nomor_kontrak, fp.kabupaten, fp.no_berkas) AS detail
+            jsonb_agg(jsonb_build_object('berkas_id', fp.berkas_id, 'no_berkas', fp.no_berkas, 'kode_kegiatan', fp.kode_kegiatan, 'anggaran', fp.anggaran, 'nama_anggaran', fp.nama_anggaran, 'skala', fp.skala, 'kabupaten', fp.kabupaten, 'no_kontrak', fp.nomor_kontrak, 'nama_perusahaan', fp.nama_perusahaan, 'realisasi_fisik', fp.realisasi_fisik, 'seluruh_tahapan_selesai', fp.seluruh_tahapan_selesai, 'tahapan', fp.tahapan) ORDER BY fp.realisasi_fisik DESC NULLS LAST, fp.kabupaten, fp.no_berkas) AS detail
            FROM final_progress fp
              LEFT JOIN ( SELECT contract_progress.kanwilid,
                     contract_progress.kode_kegiatan,
@@ -506,7 +506,7 @@ async function queryRealisasiKegiatan(
 			    kanwil_progress.detail
 			   FROM kanwil_progress
 			  WHERE kanwil_progress.kode_kegiatan::text = ${kodeKegiatan}
-			  ORDER BY kanwil_progress.nama_kanwil asc, kanwil_progress.realisasi_fisik desc;
+			  ORDER BY kanwil_progress.realisasi_fisik DESC NULLS LAST, kanwil_progress.nama_kanwil ASC;
     `;
 
   return toPlain<KanwilKegiatan[]>(data);
