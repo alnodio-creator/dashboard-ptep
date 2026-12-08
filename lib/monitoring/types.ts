@@ -25,7 +25,7 @@ export type Tahapan = {
   // Realisasi kegiatan: TEXT (COUNT::TEXT); realisasi kontrak: INTEGER
   jumlah_zona: string | number | null;
   std_sesuai: string | number | null;
-  // ZONA TAHAP 5 (4, 11, 18, 26) — hanya dari query realisasi kontrak
+  // ZONA TAHAP 5 (4, 11, 18, 26)
   sumber_data_zona?: SumberDataZona | null;
   jumlah_zona_progress?: number | null;
   zona_progress_std_sesuai?: number | null;
@@ -33,7 +33,7 @@ export type Tahapan = {
   total_approved: number | null;
   // Realisasi kontrak: berisi realisasi QC tahapan (NUMERIC -> bisa string)
   realisasi: string | number | null;
-  // REALISASI FISIK TAHAPAN (upload file) — hanya dari query realisasi kontrak
+  // REALISASI FISIK TAHAPAN (upload file)
   jumlah_file?: number | null;
   jumlah_terupload?: number | null;
   realisasi_fisik?: string | number | null;
@@ -64,8 +64,12 @@ export type BerkasKegiatan = {
   anggaran: number;
   nama_anggaran: string;
   nama_perusahaan: string | null;
-  realisasi_fisik: number;
   skala: string;
+  // Σ (persen file terunggah tahapan × bobot)
+  realisasi_fisik: string | number | null;
+  seluruh_tahapan_selesai_fisik: boolean;
+  // Σ (persen checklist tahapan × bobot)
+  realisasi_qc: string | number | null;
   seluruh_tahapan_selesai: boolean;
   tahapan: Tahapan[];
 };
@@ -77,7 +81,9 @@ export type KanwilKegiatan = {
   nama_kegiatan: string;
   anggaran: string | number;
   total_berkas: string | number;
-  realisasi_fisik: string | number;
+  realisasi_fisik: string | number | null;
+  seluruh_berkas_selesai_fisik: boolean;
+  realisasi_qc: string | number | null;
   seluruh_berkas_selesai: boolean;
   detail: BerkasKegiatan[];
 };

@@ -53,16 +53,18 @@ import { MONITORING_TAGS } from "@/lib/monitoring/tags";
 import { useServerRefresh } from "./use-server-refresh";
 import {
   FINISHED_STAGE_IDS,
-  MiniBar,
   PAGE_SIZE,
   ProgressBar,
+  RealisasiBar,
   SEARCH_DEBOUNCE_MS,
   STAGE_POINT_IDS,
-  StageCell,
+  STAGE_POINT_IDS2,
+  StageCellKontrak,
   SummaryCard,
+  TimelineBerkasInfo,
   formatNumber,
   formatPercent,
-  getProgressTextColor,
+  getTimelineBerkas,
   normalize,
   toNumber,
   useDebounce,
@@ -85,8 +87,6 @@ const KanwilCell = memo(function KanwilCell({
   rowSpan: number;
   number: number;
 }) {
-  const realisasi = toNumber(contract.realisasi_fisik);
-
   return (
     <>
       <TableCell
@@ -124,25 +124,17 @@ const KanwilCell = memo(function KanwilCell({
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] text-muted-foreground">
-                Realisasi Fisik Kantor Wilayah
-              </p>
+          <RealisasiBar
+            label="Realisasi Kontrol Kualitas Kantor Wilayah"
+            value={contract.realisasi_qc}
+            size="xs"
+          />
 
-              <span
-                className={`text-xs font-bold tabular-nums ${getProgressTextColor(
-                  realisasi,
-                )}`}
-              >
-                {contract.realisasi_fisik != null
-                  ? formatPercent(realisasi)
-                  : "-"}
-              </span>
-            </div>
-
-            <MiniBar value={realisasi} className="h-1.5" />
-          </div>
+          <RealisasiBar
+            label="Realisasi Fisik Kantor Wilayah"
+            value={contract.realisasi_fisik}
+            size="xs"
+          />
 
           <div className="pt-2">
             <p className="mb-1.5 text-[10px] text-muted-foreground">
@@ -187,7 +179,10 @@ const RecordRow = memo(function RecordRow({
     [record.tahapan],
   );
 
-  const progress = toNumber(record.realisasi_fisik);
+  const timeline = useMemo(
+    () => getTimelineBerkas(record.tahapan ?? []),
+    [record.tahapan],
+  );
 
   return (
     <TableRow className="hover:bg-muted/30">
@@ -246,31 +241,26 @@ const RecordRow = memo(function RecordRow({
             </Badge>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] text-muted-foreground">
-                Realisasi Fisik
-              </span>
+          <RealisasiBar
+            label="Realisasi Kontrol Kualitas"
+            value={record.realisasi_qc}
+          />
 
-              <span
-                className={`text-sm font-bold tabular-nums ${getProgressTextColor(
-                  progress,
-                )}`}
-              >
-                {formatPercent(progress)}
-              </span>
-            </div>
+          <RealisasiBar
+            label="Realisasi Fisik"
+            value={record.realisasi_fisik}
+          />
 
-            <MiniBar value={progress} className="h-1.5" />
-          </div>
+          <TimelineBerkasInfo timeline={timeline} />
         </div>
       </TableCell>
 
-      {/* TAHAPAN */}
+      {/* TAHAPAN (timeline tetap ditampilkan) */}
       {stages.map((definition) => (
-        <StageCell
+        <StageCellKontrak
           key={definition.tahapan_kegiatan_id}
           stage={stageMap.get(definition.tahapan_kegiatan_id)}
+          // showTimeline
         />
       ))}
     </TableRow>
@@ -774,6 +764,12 @@ export default function RealisasiKegiatan({
                   {STAGE_POINT_IDS.has(stage.tahapan_kegiatan_id) && (
                     <Badge variant="secondary" className="mt-1 text-[9px]">
                       Capaian Titik
+                    </Badge>
+                  )}
+
+                  {STAGE_POINT_IDS2.has(stage.tahapan_kegiatan_id) && (
+                    <Badge variant="secondary" className="mt-1 text-[9px]">
+                      Capaian Zona
                     </Badge>
                   )}
                 </TableHead>

@@ -49,9 +49,9 @@ import { MONITORING_TAGS } from "@/lib/monitoring/tags";
 import { useServerRefresh } from "./use-server-refresh";
 import {
   FINISHED_STAGE_IDS,
-  MiniBar,
   PAGE_SIZE,
   ProgressBar,
+  RealisasiBar,
   SEARCH_DEBOUNCE_MS,
   STAGE_POINT_IDS,
   STAGE_POINT_IDS2,
@@ -60,48 +60,11 @@ import {
   TimelineBerkasInfo,
   formatNumber,
   formatPercent,
-  getProgressTextColor,
   getTimelineBerkas,
   normalize,
   toNumber,
   useDebounce,
 } from "./realisasi-shared";
-
-// ======================================================
-// REALISASI BAR (label + persen + minibar)
-// ======================================================
-
-const RealisasiBar = memo(function RealisasiBar({
-  label,
-  value,
-  size = "sm",
-}: {
-  label: string;
-  value: string | number | null | undefined;
-  size?: "xs" | "sm";
-}) {
-  const number = toNumber(value);
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] text-muted-foreground">{label}</span>
-
-        <span
-          className={cn(
-            "font-bold tabular-nums",
-            size === "xs" ? "text-xs" : "text-sm",
-            getProgressTextColor(number),
-          )}
-        >
-          {value != null ? formatPercent(number) : "-"}
-        </span>
-      </div>
-
-      <MiniBar value={number} className="h-1.5" />
-    </div>
-  );
-});
 
 // ======================================================
 // COMPANY CELL (kolom No + Perusahaan, rowSpan)

@@ -101,6 +101,8 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
     "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400",
   "TEPAT WAKTU":
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400",
+  SELESAI:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400",
   "ON PROGRESS":
     "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-400",
   "JADWAL BELUM TERSEDIA":
@@ -183,6 +185,42 @@ export const MiniBar = memo(function MiniBar({
         )}`}
         style={{ width: `${clampProgress(value)}%` }}
       />
+    </div>
+  );
+});
+
+// ======================================================
+// REALISASI BAR (label + persen + minibar)
+// ======================================================
+
+export const RealisasiBar = memo(function RealisasiBar({
+  label,
+  value,
+  size = "sm",
+}: {
+  label: string;
+  value: string | number | null | undefined;
+  size?: "xs" | "sm";
+}) {
+  const number = toNumber(value);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] text-muted-foreground">{label}</span>
+
+        <span
+          className={cn(
+            "font-bold tabular-nums",
+            size === "xs" ? "text-xs" : "text-sm",
+            getProgressTextColor(number),
+          )}
+        >
+          {value != null ? formatPercent(number) : "-"}
+        </span>
+      </div>
+
+      <MiniBar value={number} className="h-1.5" />
     </div>
   );
 });
@@ -489,9 +527,9 @@ export const StageCell = memo(function StageCell({
 });
 
 // ======================================================
-// STAGE CELL KONTRAK (halaman detail-persentase-perusahaan)
+// STAGE CELL KONTRAK (detail-persentase-perusahaan & detail-pembaruan)
 // Realisasi QC + capaian checklist, lalu Realisasi Fisik
-// (jumlah_terupload / jumlah_file). Timeline sementara di-hide.
+// (jumlah_terupload / jumlah_file). Timeline tampil bila showTimeline.
 // ======================================================
 
 // Panel bertepi untuk memisahkan blok Realisasi QC dan Realisasi Fisik.
@@ -538,8 +576,11 @@ function StageSection({
 
 export const StageCellKontrak = memo(function StageCellKontrak({
   stage,
+  showTimeline = false,
 }: {
   stage?: Tahapan;
+  // detail-persentase-perusahaan: di-hide, detail-pembaruan: ditampilkan
+  showTimeline?: boolean;
 }) {
   if (!stage) {
     return (
@@ -622,29 +663,30 @@ export const StageCellKontrak = memo(function StageCellKontrak({
           <StageTitikZona stage={stage} />
         </StageSection>
 
-        {/* TIMELINE (di-hide sementara)
-        <div className="space-y-1.5 border-t pt-2">
-          <p className="text-[9px] font-bold tracking-wide text-muted-foreground">
-            TIMELINE TAHAPAN
-          </p>
+        {/* TIMELINE (hanya bila showTimeline) */}
+        {showTimeline && (
+          <div className="space-y-1.5 border-t pt-2">
+            <p className="text-[9px] font-bold tracking-wide text-muted-foreground">
+              TIMELINE TAHAPAN
+            </p>
 
-          <TimelineRow
-            label="Masuk Tahapan pada"
-            deadline={stage.tgl_mulai_timeline}
-            actual={stage.masuk_tahapan_at}
-            status={stage.status_mulai}
-            tone="blue"
-          />
+            <TimelineRow
+              label="Masuk Tahapan pada"
+              deadline={stage.tgl_mulai_timeline}
+              actual={stage.masuk_tahapan_at}
+              status={stage.status_mulai}
+              tone="blue"
+            />
 
-          <TimelineRow
-            label="Keluar Tahapan pada"
-            deadline={stage.tgl_selesai_timeline}
-            actual={stage.keluar_tahapan_at}
-            status={stage.status_selesai}
-            tone="emerald"
-          />
-        </div>
-        */}
+            <TimelineRow
+              label="Keluar Tahapan pada"
+              deadline={stage.tgl_selesai_timeline}
+              actual={stage.keluar_tahapan_at}
+              status={stage.status_selesai}
+              tone="emerald"
+            />
+          </div>
+        )}
       </div>
     </TableCell>
   );
@@ -657,6 +699,7 @@ export const StageCellKontrak = memo(function StageCellKontrak({
 export type TimelineBerkas = {
   mulai: string | null;
   selesai: string | null;
+  aktualMulai: string | null;
   aktualSelesai: string | null;
   status: string;
 };
@@ -689,6 +732,7 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
 
   const mulai = first?.tgl_mulai_timeline ?? null;
   const selesai = last?.tgl_selesai_timeline ?? null;
+  const aktualMulai = first?.masuk_tahapan_at ?? null;
   const aktualSelesai = last?.keluar_tahapan_at ?? null;
 
   const deadline = toDateOnly(selesai);
@@ -696,7 +740,11 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
 
   let status: string;
   if (!deadline) {
-    status = "JADWAL BELUM TERSEDIA";
+    // Tanpa jadwal (mis. berkas APBN/APBD): status dari history saja.
+    if (aktual) status = "SELESAI";
+    else if (aktualMulai) status = "ON PROGRESS";
+    else if (!mulai) status = "JADWAL BELUM TERSEDIA";
+    else status = "Berkas Belum Dimulai";
   } else if (aktual) {
     status = aktual <= deadline ? "TEPAT WAKTU" : "TERLAMBAT";
   } else {
@@ -705,7 +753,7 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
     status = today > deadline ? "TERLAMBAT" : "ON PROGRESS";
   }
 
-  return { mulai, selesai, aktualSelesai, status };
+  return { mulai, selesai, aktualMulai, aktualSelesai, status };
 }
 
 export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
@@ -732,9 +780,16 @@ export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
         </Badge>
       </div>
 
-      <p className="text-[10px] tabular-nums text-muted-foreground">
-        {formatDate(timeline.mulai)} s.d. {formatDate(timeline.selesai)}
-      </p>
+      {timeline.mulai || timeline.selesai ? (
+        <p className="text-[10px] tabular-nums text-muted-foreground">
+          {formatDate(timeline.mulai)} s.d. {formatDate(timeline.selesai)}
+        </p>
+      ) : (
+        // Jadwal belum ada: tampilkan tanggal aktual dari history
+        <p className="text-[10px] tabular-nums text-muted-foreground">
+          Mulai: {formatDate(timeline.aktualMulai)}
+        </p>
+      )}
 
       {timeline.aktualSelesai && (
         <p className="text-[9px] text-muted-foreground">
