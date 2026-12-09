@@ -148,3 +148,22 @@ export type ProgressIlasppItem = {
   total_not_approved: string | number | null;
   total_surveyor: string | number | null;
 };
+
+// ===============================
+// Monitoring Data (admin) — total nilai tanah per Nomor SK
+// ===============================
+
+export type KantorOption = {
+  kantorid: string;
+  nama: string;
+};
+
+export type NilaiTanahSkItem = {
+  kantorid: string;
+  nama: string | null;
+  tahundibuat: number | null;
+  nomorsk: string;
+  validsampai: string | null; // ISO
+  jumlah_zona: number;
+  total_nilai_tanah: number;
+};

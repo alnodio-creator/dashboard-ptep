@@ -24,9 +24,10 @@ export const MONITORING_REVALIDATE = 120;
 export function cachedQuery<A extends unknown[], R>(
   tag: MonitoringTag,
   fn: (...args: A) => Promise<R>,
+  options: { revalidate?: number; key?: string } = {},
 ) {
-  return unstable_cache(fn, [tag], {
-    revalidate: MONITORING_REVALIDATE,
+  return unstable_cache(fn, options.key ? [tag, options.key] : [tag], {
+    revalidate: options.revalidate ?? MONITORING_REVALIDATE,
     tags: ["monitoring", tag],
   });
 }

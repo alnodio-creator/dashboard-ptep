@@ -1,11 +1,48 @@
 import z from "zod";
 
 export const loginSchema = z.object({
-  email: z.string().min(1, { message: "Masukkan Email" }).email(),
+  username: z.string().trim().min(1, { message: "Masukkan Username" }),
   password: z.string().min(1, { message: "Masukkan Password" }),
 });
 
 export type LoginType = z.infer<typeof loginSchema>;
+
+const usernameRule = z
+  .string()
+  .trim()
+  .min(4, { message: "Username minimal 4 karakter" })
+  .max(50, { message: "Username maksimal 50 karakter" })
+  .regex(/^[a-zA-Z0-9._-]+$/, {
+    message: "Hanya huruf, angka, titik, garis bawah, dan strip",
+  });
+
+const passwordRule = z
+  .string()
+  .min(8, { message: "Password minimal 8 karakter" })
+  .max(100, { message: "Password maksimal 100 karakter" });
+
+const roleRule = z.enum(["admin", "superadmin"]);
+
+export const CreateUserSchema = z.object({
+  username: usernameRule,
+  nama: z.string().trim().min(3, { message: "Masukkan nama lengkap" }).max(100),
+  password: passwordRule,
+  role: roleRule,
+});
+
+export const UpdateUserSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  nama: z.string().trim().min(3, { message: "Masukkan nama lengkap" }).max(100),
+  role: roleRule,
+  is_active: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+export const ResetPasswordSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  password: passwordRule,
+});
+
+export type CreateUserType = z.infer<typeof CreateUserSchema>;
 
 export const CreateAnalisis = z.object({
   nama: z.string().min(5, { message: "Masukkan Nama Kantah dengan Lengkap" }),

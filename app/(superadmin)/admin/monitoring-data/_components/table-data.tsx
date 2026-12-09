@@ -325,18 +325,18 @@ export default function DataTableMonitoring({
 
           <div className="space-y-1 text-xs text-red-700">
             <p>
-              <span className="font-bold">ND-01</span> — Nomor SK belum
-              tersedia.
-            </p>
-
-            <p>
-              <span className="font-bold">ND-02</span> — Nomor SK kurang dari 5
+              <span className="font-bold">ND-01</span> — Nomor SK kurang dari 5
               karakter.
             </p>
 
             <p>
-              <span className="font-bold">ND-03</span> — Jumlah zona kurang dari
+              <span className="font-bold">ND-02</span> — Jumlah zona kurang dari
               30.
+            </p>
+
+            <p>
+              <span className="font-bold">ND-03</span> — Total nilai tanah kosong
+              / 0 (nilai rata-rata atau luas zona belum terisi).
             </p>
           </div>
         </div>

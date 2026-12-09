@@ -128,6 +128,11 @@ function PrintStageTd({ stage }: { stage?: Tahapan }) {
     ? getZonaCapaian(stage)
     : null;
 
+  const sisa = Math.max(
+    0,
+    (Number(stage.jumlah_file) || 0) - (Number(stage.jumlah_terupload) || 0),
+  );
+
   return (
     <td style={printCell}>
       <div style={{ fontWeight: 700 }}>
@@ -160,7 +165,7 @@ function PrintStageTd({ stage }: { stage?: Tahapan }) {
 
         <span className="flex items-center gap-1 text-red-700">
           <CircleX className="h-4 w-4" />
-          {stage.jumlah_file}
+          {sisa}
         </span>
 
         <span style={{ color: "#6b7280" }}>

@@ -1,14 +1,14 @@
 import { ChartConfig } from "@/components/ui/chart";
 
 export const INITIAL_LOGIN = {
-  email: "",
+  username: "",
   password: "",
 };
 
 export const INITIAL_STATE_LOGIN = {
   status: "idle",
   errors: {
-    email: [],
+    username: [],
     password: [],
     _form: [],
   },
@@ -17,7 +17,7 @@ export const INITIAL_STATE_LOGIN = {
 export type prevStateLogin = {
   status?: string;
   errors?: {
-    email?: string[];
+    username?: string[];
     password?: string[];
     _form?: string[];
   };

@@ -33,7 +33,7 @@ export function Login() {
 
   const onSubmit = form.handleSubmit((data) => {
     const formData = new FormData();
-    formData.append("email", data.email);
+    formData.append("username", data.username);
     formData.append("password", data.password);
 
     startTransition(() => {
@@ -44,7 +44,8 @@ export function Login() {
   useEffect(() => {
     if (LoginState.status === "error") {
       toast.error("Login Gagal", {
-        description: LoginState.errors?.email,
+        description:
+          LoginState.errors?._form?.[0] ?? LoginState.errors?.username?.[0],
       });
       startTransition(() => {
         LoginActionState(null);
@@ -63,10 +64,10 @@ export function Login() {
           <FieldGroup>
             <FormInput
               form={form}
-              label="Email"
-              name="email"
-              placeholder="Masukkan Email Anda"
-              type="email"
+              label="Username"
+              name="username"
+              placeholder="Masukkan Username Anda"
+              type="text"
             />
             <FormInput
               form={form}

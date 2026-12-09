@@ -7,11 +7,20 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import DashboardBreadcrumb from "../_components/dashboard-breadcrumb";
+import { requireUser } from "@/lib/auth/current-user";
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await requireUser();
+
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar
+        user={{ username: user.username, nama: user.nama, role: user.role }}
+      />
       <SidebarInset className="overflow-x-hidden bg-amber-20">
         <header className=" flex justify-between h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2 px-4">

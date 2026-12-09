@@ -5,6 +5,7 @@ export const MONITORING_TAGS = {
   realisasiKegiatan: "monitoring:realisasi-kegiatan",
   realisasiKontrak: "monitoring:realisasi-kontrak",
   progressIlaspp: "monitoring:progress-ilaspp",
+  nilaiTanah: "monitoring:nilai-tanah",
 } as const;
 
 export type MonitoringTag =

@@ -11,12 +11,23 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
-import { Presentation } from "lucide-react";
+import { LogOut, Presentation, UserRound } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { SIDEBAR_DASHBOARD, basePath } from "@/constants/menu-sidebar";
+import {
+  SIDEBAR_DASHBOARD,
+  SIDEBAR_SUPERADMIN,
+  basePath,
+} from "@/constants/menu-sidebar";
+import { LogoutAction } from "@/app/(auth)/login/actions";
 import { cn } from "@/lib/utils";
 
-export function AppSidebar() {
+export type SidebarUser = {
+  username: string;
+  nama: string;
+  role: "superadmin" | "admin";
+};
+
+export function AppSidebar({ user }: { user: SidebarUser }) {
   const pathname = usePathname();
 
   // Hilangkan basePath jika pathname menyertakannya.
@@ -24,11 +35,10 @@ export function AppSidebar() {
     ? pathname.slice(basePath.length) || "/"
     : pathname;
 
-  console.log({
-    pathname,
-    normalizedPath,
-    basePath,
-  });
+  const menu = [
+    ...SIDEBAR_DASHBOARD,
+    // ...(user.role === "superadmin" ? SIDEBAR_SUPERADMIN : []),
+  ];
 
   return (
     <Sidebar>
@@ -56,10 +66,13 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {SIDEBAR_DASHBOARD.map((item) => {
+            {menu.map((item) => {
+              // "/admin" hanya aktif bila tepat di halaman itu, agar tidak ikut
+              // menyala di setiap sub-halaman /admin/...
               const isActive =
                 normalizedPath === item.path ||
-                normalizedPath.startsWith(`${item.path}/`);
+                (item.path !== "/admin" &&
+                  normalizedPath.startsWith(`${item.path}/`));
 
               const fullPath = `${basePath}${item.path}`;
 
@@ -90,7 +103,28 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter />
+      <SidebarFooter>
+        <div className="flex items-center gap-2 rounded-md border p-2">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+            <UserRound className="size-4" />
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-sm font-medium">{user.nama}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {user.username} · {user.role}
+            </p>
+          </div>
+          <form action={LogoutAction}>
+            <button
+              type="submit"
+              title="Keluar"
+              className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-red-500 cursor-pointer"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </form>
+        </div>
+      </SidebarFooter>
     </Sidebar>
   );
 }

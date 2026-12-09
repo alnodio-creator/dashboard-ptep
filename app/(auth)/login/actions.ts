@@ -4,25 +4,35 @@ import {
   INITIAL_STATE_LOGIN,
   prevStateLogin,
 } from "@/constants/auth-constants";
-import { createClient } from "@/lib/supabase/server";
+import { safeEqual, verifyPassword } from "@/lib/auth/password";
+import {
+  createSessionToken,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+} from "@/lib/auth/session";
+import {
+  BUILTIN_ADMIN,
+  findUserByUsername,
+  touchLastLogin,
+} from "@/lib/auth/users";
 import { loginSchema } from "@/validations/auth-validations";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+const INVALID = "Username atau password salah";
+
 export async function LoginAction(
   prevState: prevStateLogin,
   formData: FormData | null,
-) {
-  console.log("masuk sini brow");
-
+): Promise<prevStateLogin> {
   if (!formData) return INITIAL_STATE_LOGIN;
 
   const validatedFields = loginSchema.safeParse({
-    email: formData.get("email"),
+    username: formData.get("username"),
     password: formData.get("password"),
   });
-  console.log(validatedFields.data);
+
   if (!validatedFields.success) {
     return {
       status: "error",
@@ -30,41 +40,60 @@ export async function LoginAction(
     };
   }
 
-  const supabase = await createClient();
+  const { username, password } = validatedFields.data;
+  let token: string;
 
-  const {
-    error,
-    data: { user },
-  } = await supabase.auth.signInWithPassword(validatedFields.data);
-
-  if (error) {
-    return {
-      status: "error",
-      errors: { ...prevState.errors, _form: [error.message] },
-    };
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user?.id)
-    .single();
-
-  if (profile) {
-    console.log("PROFILE DARI DB:", profile);
-
-    const cookiesStore = await cookies();
-
-    cookiesStore.set("user_profile", JSON.stringify(profile), {
-      httpOnly: true,
-      path: "/",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 365,
+  if (
+    username.toLowerCase() === BUILTIN_ADMIN.username.toLowerCase() &&
+    safeEqual(password, BUILTIN_ADMIN.password)
+  ) {
+    token = createSessionToken({
+      username: BUILTIN_ADMIN.username,
+      nama: BUILTIN_ADMIN.nama,
+      role: "superadmin",
+      builtin: true,
     });
+  } else {
+    let user;
+    try {
+      user = await findUserByUsername(username);
+    } catch (err) {
+      console.error("Login: gagal membaca tabel user", err);
+      return {
+        status: "error",
+        errors: { ...prevState.errors, _form: ["Database user tidak dapat diakses"] },
+      };
+    }
 
-    console.log("COOKIE BERHASIL DISET");
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
+      return { status: "error", errors: { ...prevState.errors, _form: [INVALID] } };
+    }
+    if (!user.is_active) {
+      return {
+        status: "error",
+        errors: { ...prevState.errors, _form: ["Akun dinonaktifkan oleh administrator"] },
+      };
+    }
+
+    await touchLastLogin(user.id).catch(() => {});
+    token = createSessionToken({
+      username: user.username,
+      nama: user.nama,
+      role: user.role,
+      builtin: false,
+    });
   }
+
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, sessionCookieOptions);
+  store.delete("user_profile"); // sisa cookie dari login Supabase lama
 
   revalidatePath("/", "layout");
   redirect("/admin");
+}
+
+export async function LogoutAction() {
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  redirect("/login");
 }

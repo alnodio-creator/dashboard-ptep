@@ -1,17 +1,12 @@
 import { prismaPenilaianTanah } from "@/lib/prisma";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   // 2. Tolak pengguna yang belum login atau sesinya tidak valid
-  if (error || !user) {
+  if (!user) {
     return NextResponse.json(
       {
         message: "Unauthorized. Silakan login terlebih dahulu.",

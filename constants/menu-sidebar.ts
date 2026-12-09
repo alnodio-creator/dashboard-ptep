@@ -4,31 +4,41 @@ import {
   FileChartColumn,
   FileChartPie,
   UserStar,
+  ShieldUser,
 } from "lucide-react";
 
 export const basePath =
   process.env.NEXT_PUBLIC_BASE_PATH ?? "/sipenta/tatausaha-dashboard";
 
 export const SIDEBAR_DASHBOARD = [
+  // {
+  //   title: "Admin Database",
+  //   path: "/admin",
+  //   icon: UserStar,
+  // },
+  // {
+  //   title: "Data Analisis",
+  //   path: "/admin/database-monitoring",
+  //   icon: FileChartColumn,
+  // },
   {
-    title: "Admin Database",
-    path: "/admin",
-    icon: UserStar,
-  },
-  {
-    title: "Data Analisis",
-    path: "/admin/database-monitoring",
-    icon: FileChartColumn,
-  },
-  {
-    title: "Monitoring Data",
+    title: "Monitoring Peta Zona Nilai Tanah",
     path: "/admin/monitoring-data",
     icon: Dices,
   },
+  // {
+  //   title: "Monitoring Dashboard",
+  //   path: "/admin/monitoring-dashboard",
+  //   icon: FileChartPie,
+  // },
+];
+
+/** Menu khusus role superadmin */
+export const SIDEBAR_SUPERADMIN = [
   {
-    title: "Monitoring Dashboard",
-    path: "/admin/monitoring-dashboard",
-    icon: FileChartPie,
+    title: "Administrator",
+    path: "/admin/administrator",
+    icon: ShieldUser,
   },
 ];
 

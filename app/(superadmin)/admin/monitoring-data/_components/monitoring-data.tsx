@@ -1,214 +1,249 @@
 "use client";
 
-import { Header_Data_Monitoring } from "@/constants/data-table";
-import { useDataNilai } from "@/hooks/hook-datanilai";
-import useDataTable from "@/hooks/use-data-table";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { toast } from "sonner";
-import { FilteringDataKota } from "./filter-data";
-import { TypeMonitoringAnomaliData } from "@/constants/useForm";
 import { formatRupiah } from "@/constants/auth-constants";
-import DataTableMonitoring from "./table-data";
-import BarCharAnalisis from "./BarChart-analisis";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { basePath } from "@/constants/menu-sidebar";
+import { MONITORING_TAGS } from "@/lib/monitoring/tags";
+import type { KantorOption, NilaiTanahSkItem } from "@/lib/monitoring/types";
+import { refreshMonitoring } from "@/app/Monitoring/actions";
+import { ArrowDown, ArrowUp, Download, Loader2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import BarCharAnalisis from "./BarChart-analisis";
+import { FilteringDataKota } from "./filter-data";
+import DataTableMonitoring from "./table-data";
 
-export default function MonitoringData() {
-  const { selectedKota, setKota, Tahun, setTahun } = useDataNilai();
-  const {
-    currentPage,
-    currentLimit,
-    handleChangePage,
-    handleChangeLimit,
-    currentSearch,
-  } = useDataTable();
+const HEADER = [
+  "No",
+  "Kantor Pertanahan",
+  "Tahun Dibuat",
+  "Nomor SK",
+  "Valid Sampai",
+  "Jumlah Zona",
+  "Total Nilai Tanah",
+  "Pertumbuhan",
+  "Download",
+];
 
-  const getDataKantah = async () => {
-    const response = await fetch(`${basePath}/api/kantor-pertanahan`);
-    if (!response.ok) {
-      toast.error("Gagal Fetch Data", {
-        description: response.ok,
-      });
-    }
+/** Aturan data anomali (baris merah). Kode sama dengan keterangan di tabel. */
+function anomalyCodes(item: NilaiTanahSkItem): string[] {
+  const codes: string[] = [];
+  if (item.nomorsk.trim().length < 5) codes.push("ND-01");
+  if (item.jumlah_zona < 30) codes.push("ND-02");
+  if (!item.total_nilai_tanah) codes.push("ND-03");
+  return codes;
+}
 
-    const data = await response.json();
-    return data;
-  };
-
-  const { data: Data_Kantah } = useQuery({
-    queryKey: ["Data_Kantah"],
-    queryFn: getDataKantah,
-  });
-
-  const getDataTable = async () => {
-    const params = new URLSearchParams({
-      nama: selectedKota,
-      page: currentPage.toString(),
-      limit: currentLimit.toString(),
-      search: currentSearch,
-    });
-
-    const response = await fetch(
-      `${basePath}/api/monitoring-anomali-data?${params.toString()}`,
+function ValidSampai({ value }: { value: string | null }) {
+  if (!value) {
+    return (
+      <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+        Peta Masih Aktif
+      </span>
     );
+  }
+  return (
+    <>
+      {new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(value))}
+    </>
+  );
+}
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || "Gagal fetch data");
-    }
+function Growth({ value }: { value: number | null }) {
+  if (value === null) return <>-</>;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
+        value > 0
+          ? "bg-green-100 text-green-700"
+          : value < 0
+            ? "bg-red-100 text-red-700"
+            : "bg-gray-100 text-gray-600"
+      }`}
+    >
+      {value > 0 ? <ArrowUp className="h-3 w-3" /> : value < 0 ? <ArrowDown className="h-3 w-3" /> : null}
+      {(value * 100).toFixed(2)}%
+    </span>
+  );
+}
 
-    return response.json();
-  };
+function DownloadButton({ item }: { item: NilaiTanahSkItem }) {
+  const [loading, setLoading] = useState(false);
 
-  const {
-    data: MonitoringData,
-    isLoading,
-    isFetching,
-  } = useQuery({
-    queryKey: [
-      "MonitoringData",
-      selectedKota,
-      currentPage,
-      currentLimit,
-      currentSearch,
-    ],
-    queryFn: getDataTable,
-    placeholderData: keepPreviousData,
-  });
-
-  console.log(MonitoringData);
-
-  const DataKantah = useMemo(() => {
-    return Data_Kantah;
-  }, [Data_Kantah]);
-
-  const formatValidSampai = (date: string | null) => {
-    if (!date) {
-      return (
-        <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-          Masih Aktif Peta
-        </span>
-      );
-    }
-
-    return new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(date));
-  };
-
-  const FilteredDataTable = useMemo(() => {
-    const data = MonitoringData?.data ?? [];
-
-    return data.map((result: TypeMonitoringAnomaliData, index: number) => {
-      // Data sebelumnya
-      const previousData = data[index - 1];
-
-      let pertumbuhan = 0;
-
-      if (
-        previousData &&
-        previousData.total_nilai_tanah !== null &&
-        previousData.total_nilai_tanah !== undefined &&
-        previousData.total_nilai_tanah !== 0
-      ) {
-        pertumbuhan =
-          ((result.total_nilai_tanah ?? 0) - previousData.total_nilai_tanah) /
-          previousData.total_nilai_tanah;
+  const download = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        kantorid: item.kantorid,
+        tahun: item.tahundibuat == null ? "" : String(item.tahundibuat),
+        nomorsk: item.nomorsk,
+        nama: item.nama ?? "",
+      });
+      const res = await fetch(`${basePath}/api/monitoring-data/shapefile?${params}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message ?? `HTTP ${res.status}`);
       }
-
-      // Tampilan pertumbuhan
-      const growth =
-        index === 0 ? (
-          "-"
-        ) : (
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
-              pertumbuhan > 0
-                ? "bg-green-100 text-green-700"
-                : pertumbuhan < 0
-                  ? "bg-red-100 text-red-700"
-                  : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            {pertumbuhan > 0 ? (
-              <ArrowUp className="h-3 w-3" />
-            ) : pertumbuhan < 0 ? (
-              <ArrowDown className="h-3 w-3" />
-            ) : null}
-            {(pertumbuhan * 100).toFixed(2)}%
-          </span>
-        );
-
-      return {
-        data: [
-          currentLimit * (currentPage - 1) + index + 1,
-
-          result.nama,
-
-          result.nomorsk ?? "-",
-
-          formatValidSampai(result.validsampai),
-
-          result.jumlah_data ?? 0,
-
-          formatRupiah(result?.rata_nilai_tanah ?? 0),
-
-          formatRupiah(result.total_nilai_tanah ?? 0),
-
-          // Pertumbuhan
-          growth,
-        ],
-
-        isAnomaly:
-          !result.nomorsk ||
-          result.nomorsk.length < 5 ||
-          (result.jumlah_data ?? 0) < 30,
-      };
-    });
-  }, [MonitoringData, currentPage, currentLimit]);
-
-  const totalDataMonitoring = MonitoringData?.totalData ?? 0;
-
-  const totalPagesMonitoring = useMemo(() => {
-    if (!totalDataMonitoring) {
-      return 0;
+      const blob = await res.blob();
+      const fileName =
+        /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
+        "ZNT.zip";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Shapefile diunduh", { description: fileName });
+    } catch (err) {
+      toast.error("Gagal mengunduh shapefile", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setLoading(false);
     }
+  };
 
-    return Math.ceil(totalDataMonitoring / currentLimit);
-  }, [totalDataMonitoring, currentLimit]);
+  return (
+    <button
+      type="button"
+      onClick={download}
+      disabled={loading}
+      title={`Download shapefile (ZIP) ${item.nomorsk}`}
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
+    >
+      {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+      SHP (.zip)
+    </button>
+  );
+}
+
+export default function MonitoringData({
+  kantorList,
+  selected,
+  rows,
+  errorMessage,
+}: {
+  kantorList: KantorOption[];
+  selected: KantorOption | null;
+  rows: NilaiTanahSkItem[];
+  errorMessage: string | null;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isPending, startTransition] = useTransition();
+  const [isRefreshing, startRefresh] = useTransition();
+  const [currentPage, setPage] = useState(1);
+  const [currentLimit, setLimit] = useState(10);
+
+  const selectKantor = (kantor: KantorOption) => {
+    startTransition(() => {
+      router.push(`${pathname}?kantor=${encodeURIComponent(kantor.kantorid)}`, {
+        scroll: false,
+      });
+    });
+  };
+
+  const refresh = () => {
+    startRefresh(async () => {
+      try {
+        await refreshMonitoring(MONITORING_TAGS.nilaiTanah);
+        toast.success("Data diperbarui dari database");
+      } catch {
+        toast.error("Gagal memperbarui data");
+      }
+    });
+  };
+
+  // Pertumbuhan dihitung terhadap baris sebelumnya di seluruh data (bukan
+  // hanya halaman aktif), lalu tabel dipaginasi di sisi klien.
+  const tableRows = useMemo(
+    () =>
+      rows.map((item, index) => {
+        const prev = rows[index - 1];
+        const growth =
+          prev && prev.total_nilai_tanah
+            ? (item.total_nilai_tanah - prev.total_nilai_tanah) / prev.total_nilai_tanah
+            : null;
+        const codes = anomalyCodes(item);
+
+        return {
+          isAnomaly: codes.length > 0,
+          data: [
+            index + 1,
+            item.nama ?? "-",
+            item.tahundibuat ?? "-",
+            <div key="sk" className="flex items-center gap-2">
+              <span>{item.nomorsk}</span>
+              {codes.map((c) => (
+                <span
+                  key={c}
+                  className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                >
+                  {c}
+                </span>
+              ))}
+            </div>,
+            <ValidSampai key="vs" value={item.validsampai} />,
+            item.jumlah_zona.toLocaleString("id-ID"),
+            <span key="tn" title={item.total_nilai_tanah.toLocaleString("id-ID")}>
+              {formatRupiah(item.total_nilai_tanah)}
+            </span>,
+            <Growth key="g" value={index === 0 ? null : growth} />,
+            <DownloadButton key="dl" item={item} />,
+          ],
+        };
+      }),
+    [rows],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / currentLimit));
+  const pageRows = tableRows.slice(
+    (currentPage - 1) * currentLimit,
+    currentPage * currentLimit,
+  );
 
   return (
     <div className="w-full">
       <FilteringDataKota
-        Kota={DataKantah}
-        tahun={[2024, 2025, 2026]}
-        selectedKota={selectedKota}
-        selectedTahun={Number(Tahun)}
-        setKota={setKota}
-        setTahun={setTahun}
+        kantorList={kantorList}
+        selected={selected}
+        isPending={isPending}
+        isRefreshing={isRefreshing}
+        totalSk={rows.length}
+        onSelect={selectKantor}
+        onRefresh={refresh}
       />
+
+      {errorMessage && (
+        <div className="mb-5 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="my-6">
-        <BarCharAnalisis
-          data={MonitoringData?.data ?? []}
-          isLoading={isLoading || isFetching}
-        />
+        <BarCharAnalisis data={rows} isLoading={isPending || isRefreshing} />
       </div>
 
       <DataTableMonitoring
         title="Database Nilai Tanah"
-        description="Monitoring dan pengelolaan data nilai tanah yang tersimpan dalam database."
-        header={Header_Data_Monitoring}
-        data={FilteredDataTable}
-        isLoading={isLoading}
-        totalData={totalDataMonitoring}
-        totalPages={totalPagesMonitoring}
+        description={`Total nilai tanah per Nomor SK — ${selected?.nama ?? "-"}`}
+        header={HEADER}
+        data={pageRows}
+        isLoading={isPending}
+        totalData={rows.length}
+        totalPages={totalPages}
         currentPage={currentPage}
         currentLimit={currentLimit}
-        onChangePage={handleChangePage}
-        onChangeLimit={handleChangeLimit}
+        onChangePage={setPage}
+        onChangeLimit={(limit) => {
+          setLimit(limit);
+          setPage(1);
+        }}
       />
     </div>
   );
