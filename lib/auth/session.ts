@@ -11,6 +11,8 @@ export type SessionPayload = {
   role: UserRole;
   /** true untuk akun superadmin bawaan (tidak tersimpan di database) */
   builtin: boolean;
+  /** true untuk user yang login lewat Supabase Auth (email + password) */
+  supabase?: boolean;
   exp: number; // unix detik
 };
 

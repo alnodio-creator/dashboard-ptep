@@ -12,7 +12,7 @@ export const getCurrentUser = cache(async (): Promise<SessionPayload | null> => 
   const store = await cookies();
   const session = verifySessionToken(store.get(SESSION_COOKIE)?.value);
   if (!session) return null;
-  if (session.builtin) return session;
+  if (session.builtin || session.supabase) return session;
 
   const user = await findUserByUsername(session.username);
   if (!user || !user.is_active) return null;

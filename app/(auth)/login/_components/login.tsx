@@ -64,9 +64,9 @@ export function Login() {
           <FieldGroup>
             <FormInput
               form={form}
-              label="Username"
+              label="Username / Email"
               name="username"
-              placeholder="Masukkan Username Anda"
+              placeholder="Masukkan Username atau Email"
               type="text"
             />
             <FormInput
