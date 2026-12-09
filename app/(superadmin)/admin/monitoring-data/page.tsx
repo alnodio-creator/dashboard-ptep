@@ -6,7 +6,7 @@ import type { KantorOption, NilaiTanahSkItem } from "@/lib/monitoring/types";
 import MonitoringData from "./_components/monitoring-data";
 
 export const metadata = {
-  title: "Monitoring Data",
+  title: "Monitoring Data ZNT",
   description: "Monitoring total nilai tanah per Nomor SK",
 };
 
