@@ -12,7 +12,6 @@ export type CellValue = string | number | boolean | Date | null | undefined;
 export type ExcelRow = Record<string, CellValue>;
 
 export type InjectSettings = {
-  noBerkas: string;
   provinsi: string;
   kotaKab: string;
   jarak: string;
@@ -36,7 +35,8 @@ export type MappedRow = {
   errorFields: string[];
   lat: number | null;
   lon: number | null;
-  payload: { no_berkas: string; data: Record<string, unknown> } | null;
+  /** Data siap kirim; no_berkas ditambahkan per berkas tujuan saat inject. */
+  payload: { data: Record<string, unknown> } | null;
 };
 
 /* ------------------------------------------------------------------ */
@@ -375,7 +375,7 @@ export function mapRow(
     lon: lonOut,
     payload:
       errors.length === 0 && data
-        ? { no_berkas: settings.noBerkas.trim(), data }
+        ? { data }
         : null,
   };
 }
