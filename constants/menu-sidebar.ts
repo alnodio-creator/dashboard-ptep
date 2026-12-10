@@ -5,6 +5,7 @@ import {
   FileChartPie,
   UserStar,
   ShieldUser,
+  DatabaseZap,
 } from "lucide-react";
 
 export const basePath =
@@ -25,6 +26,11 @@ export const SIDEBAR_DASHBOARD = [
     title: "Monitoring Peta Zona Nilai Tanah",
     path: "/admin/monitoring-data",
     icon: Dices,
+  },
+  {
+    title: "Inject Data Berkas",
+    path: "/admin/data-inject-berkas",
+    icon: DatabaseZap,
   },
   // {
   //   title: "Monitoring Dashboard",

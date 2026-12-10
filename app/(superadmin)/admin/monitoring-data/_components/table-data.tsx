@@ -1,14 +1,12 @@
 import { ReactNode } from "react";
 
 import {
-  Database,
-  FileSpreadsheet,
-  Rows3,
-  Columns3,
   ChevronRight,
+  Database,
   TableProperties,
+  TriangleAlert,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -61,114 +59,22 @@ export default function DataTableMonitoring({
   return (
     <div className="w-full space-y-5">
       {/* ===================================================== */}
-      {/* HEADER DASHBOARD */}
-      {/* ===================================================== */}
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-200">
-            <Database className="size-6" />
-          </div>
-
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              {title}
-            </h1>
-
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 self-start rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
-          <div className="size-2 rounded-full bg-emerald-500" />
-
-          <span className="text-xs font-semibold text-emerald-700">
-            Database Connected
-          </span>
-        </div>
-      </div>
-
-      {/* ===================================================== */}
-      {/* SUMMARY */}
-      {/* ===================================================== */}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* Total Data */}
-        <Card className="border-slate-200 shadow-sm transition-all hover:shadow-md">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-              <Rows3 className="size-5" />
-            </div>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Total Data
-              </p>
-
-              <p className="text-lg font-bold text-slate-900">
-                {totalData.toLocaleString("id-ID")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Total Columns */}
-        <Card className="border-slate-200 shadow-sm transition-all hover:shadow-md">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
-              <Columns3 className="size-5" />
-            </div>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Total Columns
-              </p>
-
-              <p className="text-lg font-bold text-slate-900">
-                {header.length}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Current Page */}
-        <Card className="border-slate-200 shadow-sm transition-all hover:shadow-md">
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-              <FileSpreadsheet className="size-5" />
-            </div>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Current Page
-              </p>
-
-              <p className="text-lg font-bold text-slate-900">
-                {currentPage}{" "}
-                <span className="text-sm font-medium text-muted-foreground">
-                  / {totalPages || 1}
-                </span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ===================================================== */}
       {/* TABLE CARD */}
       {/* ===================================================== */}
 
-      <Card className="overflow-hidden border-slate-200 shadow-sm">
+      <Card className="overflow-hidden border-t-4 border-t-indigo-500 py-0 shadow-sm">
         {/* Table Header */}
-        <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white px-5 py-4">
+        <div className="border-b bg-gradient-to-r from-indigo-50 to-card px-5 py-4 dark:from-indigo-950/40">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                 <TableProperties className="size-5" />
               </div>
 
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Data Table</h2>
+                <h2 className="text-base font-bold tracking-tight">{title}</h2>
+
+                <p className="text-xs text-muted-foreground">{description}</p>
 
                 <p className="text-xs text-muted-foreground">
                   Menampilkan {data.length} data dari total{" "}
@@ -177,12 +83,12 @@ export default function DataTableMonitoring({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-lg bg-indigo-100/70 px-3 py-2 dark:bg-indigo-950/60">
               <span className="text-xs font-medium text-muted-foreground">
                 Rows
               </span>
 
-              <span className="text-xs font-bold text-slate-800">
+              <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
                 {currentLimit}
               </span>
             </div>
@@ -210,7 +116,7 @@ export default function DataTableMonitoring({
                         scrollbar-track-slate-100"
           >
             <Table className="min-w-[1000px] text-sm">
-              <TableHeader className="bg-slate-50">
+              <TableHeader className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
                 <TableRow className="border-b border-slate-200 hover:bg-transparent">
                   {header.map((column, index) => (
                     <TableHead
@@ -221,6 +127,7 @@ export default function DataTableMonitoring({
                         py-3.5
                         font-bold
                         text-slate-700
+                        dark:text-slate-200
                       "
                     >
                       {column}
@@ -318,9 +225,9 @@ export default function DataTableMonitoring({
         {/* KETERANGAN ANOMALI */}
         {/* ================================================= */}
 
-        <div className="border-t border-red-200 bg-red-50 px-5 py-4">
-          <p className="mb-2 text-sm font-bold text-red-800">
-            Keterangan Data Anomali
+        <div className="border-t border-red-200 bg-red-50 px-5 py-4 dark:border-red-900 dark:bg-red-950/30">
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-red-800 dark:text-red-300">
+            <TriangleAlert className="size-4" /> Keterangan Data Anomali
           </p>
 
           <div className="space-y-1 text-xs text-red-700">

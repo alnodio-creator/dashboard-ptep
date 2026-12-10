@@ -15,6 +15,8 @@ import type {
   ValueType,
 } from "recharts/types/component/DefaultTooltipContent";
 
+import { TrendingUp } from "lucide-react";
+
 import { formatRupiah } from "@/constants/auth-constants";
 import type { NilaiTanahSkItem } from "@/lib/monitoring/types";
 
@@ -85,13 +87,18 @@ export default function BarCharAnalisis({
   }));
 
   return (
-    <div className="w-full rounded-xl border bg-background p-4">
-      <div className="mb-4">
-        <h3 className="text-lg font-semibold">Pertumbuhan Nilai Tanah</h3>
-        <p className="text-sm text-muted-foreground">
-          Total nilai tanah (Σ rata-rata × luas) per Nomor SK berdasarkan masa
-          berlaku peta. Arahkan kursor ke titik untuk melihat nilainya.
-        </p>
+    <div className="w-full rounded-xl border border-t-4 border-t-cyan-500 bg-card p-5 shadow-sm">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300">
+          <TrendingUp className="size-5" />
+        </span>
+        <div>
+          <h3 className="text-base font-bold tracking-tight">Pertumbuhan Nilai Tanah</h3>
+          <p className="text-sm text-muted-foreground">
+            Total nilai tanah (Σ rata-rata × luas) per Nomor SK berdasarkan masa
+            berlaku peta. Arahkan kursor ke titik untuk melihat nilainya.
+          </p>
+        </div>
       </div>
 
       <div className="relative h-100 w-full">

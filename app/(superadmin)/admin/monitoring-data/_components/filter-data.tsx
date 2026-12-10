@@ -79,11 +79,11 @@ export function FilteringDataKota({
   };
 
   return (
-    <Card className="mb-5 overflow-visible border-border/50 bg-card shadow-sm">
+    <Card className="overflow-visible border-t-4 border-t-blue-500 bg-card shadow-sm">
       <CardContent className="p-5 lg:p-6">
         <div className="mb-6 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-200">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
               <BarChart3 className="size-5" />
             </div>
             <div>
@@ -191,9 +191,9 @@ export function FilteringDataKota({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-transparent">
+        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900 dark:bg-emerald-950/30">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
               <CheckCircle2 className="size-4" />
             </div>
             <div>

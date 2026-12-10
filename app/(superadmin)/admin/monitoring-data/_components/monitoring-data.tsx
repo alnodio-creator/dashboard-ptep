@@ -5,7 +5,22 @@ import { basePath } from "@/constants/menu-sidebar";
 import { MONITORING_TAGS } from "@/lib/monitoring/tags";
 import type { KantorOption, NilaiTanahSkItem } from "@/lib/monitoring/types";
 import { refreshMonitoring } from "@/app/Monitoring/actions";
-import { ArrowDown, ArrowUp, Download, Loader2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarClock,
+  CheckCircle2,
+  Coins,
+  Database,
+  Download,
+  FileBadge,
+  Landmark,
+  Layers,
+  Loader2,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -201,6 +216,17 @@ export default function MonitoringData({
     [rows],
   );
 
+  const summary = useMemo(() => {
+    const latest = rows.at(-1);
+    return {
+      totalZona: rows.reduce((sum, r) => sum + (r.jumlah_zona || 0), 0),
+      latestNilai: latest?.total_nilai_tanah ?? 0,
+      latestSk: latest?.nomorsk ?? "-",
+      aktif: rows.filter((r) => !r.validsampai).length,
+      anomali: tableRows.filter((r) => r.isAnomaly).length,
+    };
+  }, [rows, tableRows]);
+
   const totalPages = Math.max(1, Math.ceil(rows.length / currentLimit));
   const pageRows = tableRows.slice(
     (currentPage - 1) * currentLimit,
@@ -208,7 +234,55 @@ export default function MonitoringData({
   );
 
   return (
-    <div className="w-full">
+    <div className="flex w-full flex-col gap-5">
+      {/* Banner judul */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 p-5 text-white shadow-sm">
+        <Layers className="pointer-events-none absolute -right-4 -top-4 size-36 opacity-10" />
+        <div className="flex items-start gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
+            <Layers className="size-6" />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold">
+              Monitoring Peta Zona Nilai Tanah
+            </h1>
+            <p className="text-sm text-white/85">
+              Pantau total nilai tanah per Nomor SK, pertumbuhannya dari waktu ke
+              waktu, data anomali, dan unduh shapefile ZNT per Kantor Pertanahan.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs">
+          <BannerChip icon={Landmark} label={selected?.nama ?? "Belum ada kantor"} on={!!selected} />
+          <BannerChip icon={Database} label={errorMessage ? "Database bermasalah" : "Database terhubung"} on={!errorMessage} />
+          <BannerChip
+            icon={summary.anomali ? TriangleAlert : CheckCircle2}
+            label={summary.anomali ? `${summary.anomali} data anomali` : "Tidak ada anomali"}
+            on={!summary.anomali}
+          />
+        </div>
+      </div>
+
+      {/* Ringkasan */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+        <Stat icon={FileBadge} accent="indigo" label="Nomor SK" value={rows.length.toLocaleString("id-ID")} />
+        <Stat icon={Layers} accent="blue" label="Total zona" value={summary.totalZona.toLocaleString("id-ID")} />
+        <Stat
+          icon={Coins}
+          accent="cyan"
+          label="Nilai tanah SK terakhir"
+          value={formatRupiah(summary.latestNilai)}
+          hint={summary.latestSk}
+        />
+        <Stat icon={CalendarClock} accent="emerald" label="Peta masih aktif" value={summary.aktif.toLocaleString("id-ID")} />
+        <Stat
+          icon={TriangleAlert}
+          accent={summary.anomali ? "red" : "slate"}
+          label="Data anomali"
+          value={summary.anomali.toLocaleString("id-ID")}
+        />
+      </div>
+
       <FilteringDataKota
         kantorList={kantorList}
         selected={selected}
@@ -220,14 +294,13 @@ export default function MonitoringData({
       />
 
       {errorMessage && (
-        <div className="mb-5 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          <TriangleAlert className="size-4 shrink-0" />
           {errorMessage}
         </div>
       )}
 
-      <div className="my-6">
-        <BarCharAnalisis data={rows} isLoading={isPending || isRefreshing} />
-      </div>
+      <BarCharAnalisis data={rows} isLoading={isPending || isRefreshing} />
 
       <DataTableMonitoring
         title="Database Nilai Tanah"
@@ -245,6 +318,62 @@ export default function MonitoringData({
           setPage(1);
         }}
       />
+    </div>
+  );
+}
+
+/* ---------------------------- Komponen kecil ---------------------------- */
+
+function BannerChip({ icon: Icon, label, on }: { icon: LucideIcon; label: string; on: boolean }) {
+  return (
+    <span
+      className={cn(
+        "flex items-center gap-1.5 rounded-full px-2.5 py-1 ring-1",
+        on ? "bg-white text-indigo-700 ring-white" : "bg-white/10 text-white ring-white/30",
+      )}
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </span>
+  );
+}
+
+const STAT_ACCENT = {
+  indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+  blue: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  cyan: "bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300",
+  emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  red: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+  slate: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+} as const;
+
+function Stat({
+  icon: Icon,
+  accent,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  accent: keyof typeof STAT_ACCENT;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5">
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", STAT_ACCENT[accent])}>
+        <Icon className="size-4.5" />
+      </span>
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-lg font-semibold leading-tight tabular-nums">{value}</div>
+        {hint ? (
+          <div className="truncate text-[11px] text-muted-foreground" title={hint}>
+            {hint}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
