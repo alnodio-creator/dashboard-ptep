@@ -79,6 +79,15 @@ const CompanyCell = memo(function CompanyCell({
   rowSpan: number;
   number: number;
 }) {
+  // Timeline perusahaan diambil dari salah satu berkas (jadwalnya sama
+  // untuk seluruh kabupaten dalam satu kontrak).
+  const timeline = useMemo(() => {
+    const source =
+      (contract.detail ?? []).find((d) => (d.tahapan ?? []).length > 0) ??
+      contract.detail?.[0];
+    return getTimelineBerkas(source?.tahapan ?? []);
+  }, [contract.detail]);
+
   return (
     <>
       <TableCell
@@ -129,6 +138,8 @@ const CompanyCell = memo(function CompanyCell({
             value={contract.realisasi_fisik}
             size="xs"
           />
+
+          <TimelineBerkasInfo timeline={timeline} />
         </div>
       </TableCell>
     </>

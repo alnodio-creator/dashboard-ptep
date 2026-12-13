@@ -207,7 +207,9 @@ export const RealisasiBar = memo(function RealisasiBar({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] text-muted-foreground">{label}</span>
+        <span className="text-xs font-semibold text-foreground/80">
+          {label}
+        </span>
 
         <span
           className={cn(
@@ -702,7 +704,15 @@ export type TimelineBerkas = {
   aktualMulai: string | null;
   aktualSelesai: string | null;
   status: string;
+  /** Persentase waktu berjalan per hari ini (0-100), null bila jadwal tidak lengkap. */
+  progressWaktu: number | null;
+  /** Hari ke-berapa per hari ini (dibatasi 0..totalHari). */
+  hariBerjalan: number;
+  /** Total hari jadwal (mulai s.d. selesai, inklusif). */
+  totalHari: number;
 };
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function toDateOnly(value: string | null | undefined) {
   if (!value) return null;
@@ -753,7 +763,40 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
     status = today > deadline ? "TERLAMBAT" : "ON PROGRESS";
   }
 
-  return { mulai, selesai, aktualMulai, aktualSelesai, status };
+  // Progres waktu per hari ini: (hari berjalan) / (total hari jadwal).
+  const start = toDateOnly(mulai);
+  let progressWaktu: number | null = null;
+  let hariBerjalan = 0;
+  let totalHari = 0;
+
+  if (start && deadline && deadline >= start) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    totalHari = Math.round((deadline.getTime() - start.getTime()) / MS_PER_DAY) + 1;
+    const elapsed =
+      Math.round((today.getTime() - start.getTime()) / MS_PER_DAY) + 1;
+    hariBerjalan = Math.min(Math.max(elapsed, 0), totalHari);
+    progressWaktu = (hariBerjalan / totalHari) * 100;
+  }
+
+  return {
+    mulai,
+    selesai,
+    aktualMulai,
+    aktualSelesai,
+    status,
+    progressWaktu,
+    hariBerjalan,
+    totalHari,
+  };
+}
+
+function getTimeProgressColor(value: number, status: string) {
+  if (status === "TERLAMBAT") return "bg-red-500";
+  if (status === "TEPAT WAKTU" || status === "SELESAI") return "bg-emerald-600";
+  if (value >= 90) return "bg-amber-500";
+  return "bg-blue-500";
 }
 
 export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
@@ -789,6 +832,41 @@ export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
         <p className="text-[10px] tabular-nums text-muted-foreground">
           Mulai: {formatDate(timeline.aktualMulai)}
         </p>
+      )}
+
+      {timeline.progressWaktu != null && (
+        <div className="space-y-1 pt-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold text-foreground/80">
+              Progres Waktu
+            </span>
+
+            <span
+              className="text-[10px] font-bold tabular-nums"
+              suppressHydrationWarning
+            >
+              {formatPercent(timeline.progressWaktu)}
+            </span>
+          </div>
+
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width] duration-500",
+                getTimeProgressColor(timeline.progressWaktu, timeline.status),
+              )}
+              style={{ width: `${clampProgress(timeline.progressWaktu)}%` }}
+              suppressHydrationWarning
+            />
+          </div>
+
+          <p
+            className="text-[9px] tabular-nums text-muted-foreground"
+            suppressHydrationWarning
+          >
+            Hari ke-{timeline.hariBerjalan} dari {timeline.totalHari} hari
+          </p>
+        </div>
       )}
 
       {timeline.aktualSelesai && (
