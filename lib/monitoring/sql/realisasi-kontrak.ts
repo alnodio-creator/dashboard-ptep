@@ -83,7 +83,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           (331, 33, 'pembuatan_znt_survei_batas_zona_awal',               'Survei Batas Zona Awal Nilai Tanah',                                'gis-op',      FALSE),
           (31,  3,  'pembuatan_znt_peta_pembagian_lokasi_data_sampel',    'Peta Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah',         'team-leader', FALSE),
           (32,  3,  'pembuatan_znt_kk_pembagian_lokasi_pengumpulan_data', 'Kertas Kerja Pembagian Lokasi Pengumpulan Data Sampel Nilai Tanah', 'team-leader', FALSE),
-          (33,  3,  'pembuatan_znt_ba_kendala_lapangan', 'Berita Acara Kendala Di Lapangan', 												   'team-leader', FALSE),
+        --   (33,  3,  'pembuatan_znt_ba_kendala_lapangan', 'Berita Acara Kendala Di Lapangan', 												   'team-leader', FALSE),
           (33,  3,  'pembuatan_znt_laporan_kemajuan', 'Laporan Kemajuan', 																	   'team-leader', FALSE),
           (41,  4,  'pembuatan_znt_peta_shp_sebaran_sampel',              'Titik Sampel',                                                      'gis-op',      FALSE),
           (42,  4,  'pembuatan_znt_peta_shp_standar_deviasi',             'Simpangan Baku Relatif',                                            'gis-op',      FALSE),
@@ -209,7 +209,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           SELECT
               bl.berkas_id,
               COUNT(pz.smpbkrel)::INT                                    AS jumlah_zona,
-              COUNT(pz.smpbkrel) FILTER (WHERE pz.smpbkrel <> 0)::INT    AS zona_std_sesuai,
+              COUNT(pz.smpbkrel) FILTER (WHERE pz.smpbkrel < 30)::INT    AS zona_std_sesuai,
               COUNT(pz.smpbkrel) FILTER (WHERE pz.smpbkrel = 0)::INT     AS zona_std_tdk_sesuai
           FROM (SELECT DISTINCT berkas_id FROM berkas_list) bl
           LEFT JOIN tatausaha.peta_znt pz ON pz.berkas_id = bl.berkas_id
