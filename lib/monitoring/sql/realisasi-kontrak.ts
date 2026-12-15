@@ -485,6 +485,12 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
               BOOL_AND(CASE WHEN ord <= 7 THEN realisasi_qc = 100 ELSE TRUE END)
                   AS seluruh_tahapan_selesai,
 
+              -- Batas akhir timeline berkas (tanpa tahapan selesai 29, 30;
+              -- sama dengan getTimelineBerkas di UI)
+              MAX(tgl_selesai_timeline::DATE)
+                  FILTER (WHERE tahapan_kegiatan_id NOT IN (29, 30))
+                  AS batas_timeline,
+
               JSONB_AGG(
                   JSONB_BUILD_OBJECT(
                       'tahapan_kegiatan_id',      tahapan_kegiatan_id,
@@ -537,6 +543,7 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
               BOOL_AND(seluruh_tahapan_selesai_fisik) AS seluruh_berkas_selesai_fisik,
               ROUND(AVG(realisasi_qc), 2)             AS realisasi_qc,
               BOOL_AND(seluruh_tahapan_selesai)       AS seluruh_berkas_selesai,
+              MAX(batas_timeline)                     AS batas_timeline,
               JSONB_AGG(
                   JSONB_BUILD_OBJECT(
                       'berkas_id',                     berkas_id,
@@ -571,7 +578,9 @@ async function queryRealisasiKontrakIlaspp(): Promise<KontrakIlaspp[]> {
           seluruh_berkas_selesai,
           detail
       FROM company_progress
-      ORDER BY nama_perusahaan ASC;
+      -- Kontrak yang timeline-nya paling dekat berakhir tampil lebih dulu;
+      -- kontrak tanpa jadwal di paling bawah.
+      ORDER BY batas_timeline ASC NULLS LAST, nama_perusahaan ASC;
     `;
 
   return toPlain<KontrakIlaspp[]>(data);
