@@ -71,6 +71,9 @@ export type BerkasKegiatan = {
   // Σ (persen checklist tahapan × bobot)
   realisasi_qc: string | number | null;
   seluruh_tahapan_selesai: boolean;
+  // Jadwal kegiatan (tatausaha.kegiatan), cadangan bila jadwal per tahapan kosong
+  tgl_mulai_kegiatan?: string | null;
+  tgl_selesai_kegiatan?: string | null;
   tahapan: Tahapan[];
 };
 

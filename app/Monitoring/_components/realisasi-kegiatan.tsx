@@ -72,6 +72,19 @@ import {
 
 type AnggaranFilter = "Filter Anggaran" | "PHLN" | "APBN" | "APBD";
 
+type TimelineFilter =
+  | "Filter Timeline"
+  | "TEPAT WAKTU"
+  | "ON PROGRESS"
+  | "TERLAMBAT";
+
+const TIMELINE_FILTER_ITEMS: { value: TimelineFilter; label: string }[] = [
+  { value: "Filter Timeline", label: "Filter Timeline" },
+  { value: "TEPAT WAKTU", label: "Tepat Waktu" },
+  { value: "ON PROGRESS", label: "On Progress" },
+  { value: "TERLAMBAT", label: "Terlambat" },
+];
+
 const JENIS_KEGIATAN: JenisKegiatan[] = ["Pembaruan", "Pembuatan"];
 
 // ======================================================
@@ -180,8 +193,12 @@ const RecordRow = memo(function RecordRow({
   );
 
   const timeline = useMemo(
-    () => getTimelineBerkas(record.tahapan ?? []),
-    [record.tahapan],
+    () =>
+      getTimelineBerkas(record.tahapan ?? [], {
+        mulai: record.tgl_mulai_kegiatan,
+        selesai: record.tgl_selesai_kegiatan,
+      }),
+    [record.tahapan, record.tgl_mulai_kegiatan, record.tgl_selesai_kegiatan],
   );
 
   return (
@@ -328,11 +345,13 @@ export default function RealisasiKegiatan({
     useState<StatusFilter>("Filter Status");
   const [anggaranFilter, setAnggaranFilter] =
     useState<AnggaranFilter>("Filter Anggaran");
+  const [timelineFilter, setTimelineFilter] =
+    useState<TimelineFilter>("Filter Timeline");
 
   // Halaman disimpan bersama kunci filter saat halaman itu dipilih.
   // Jika filter berubah, kunci tidak cocok → halaman otomatis kembali ke 1,
   // tanpa useEffect dan tanpa render ganda.
-  const filterKey = `${search}|${statusFilter}|${anggaranFilter}`;
+  const filterKey = `${search}|${statusFilter}|${anggaranFilter}|${timelineFilter}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
 
@@ -407,6 +426,23 @@ export default function RealisasiKegiatan({
     return { kanwilText, recordText };
   }, [contracts]);
 
+  // Status timeline per berkas, sama dengan badge pada bar timeline kabupaten.
+  const timelineStatus = useMemo(() => {
+    const map = new Map<number, string>();
+
+    for (const contract of contracts) {
+      for (const record of contract.detail ?? []) {
+        const { status } = getTimelineBerkas(record.tahapan ?? [], {
+          mulai: record.tgl_mulai_kegiatan,
+          selesai: record.tgl_selesai_kegiatan,
+        });
+        map.set(record.berkas_id, status);
+      }
+    }
+
+    return map;
+  }, [contracts]);
+
   // ====================================================
   // FILTER
   // ====================================================
@@ -438,6 +474,13 @@ export default function RealisasiKegiatan({
           return false;
         }
 
+        if (
+          timelineFilter !== "Filter Timeline" &&
+          timelineStatus.get(record.berkas_id) !== timelineFilter
+        ) {
+          return false;
+        }
+
         if (!keyword || kanwilMatch) return true;
 
         return (searchIndex.recordText.get(record.berkas_id) ?? "").includes(
@@ -449,7 +492,15 @@ export default function RealisasiKegiatan({
     }
 
     return result;
-  }, [contracts, searchIndex, search, statusFilter, anggaranFilter]);
+  }, [
+    contracts,
+    searchIndex,
+    timelineStatus,
+    search,
+    statusFilter,
+    anggaranFilter,
+    timelineFilter,
+  ]);
 
   const totalPages = Math.max(
     1,
@@ -721,6 +772,25 @@ export default function RealisasiKegiatan({
               <SelectItem value="PHLN">PHLN</SelectItem>
               <SelectItem value="APBN">APBN</SelectItem>
               <SelectItem value="APBD">APBD</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            items={TIMELINE_FILTER_ITEMS}
+            value={timelineFilter}
+            onValueChange={(value) =>
+              setTimelineFilter(value as TimelineFilter)
+            }
+          >
+            <SelectTrigger className="h-10 w-full sm:w-40">
+              <SelectValue placeholder="Status Timeline" />
+            </SelectTrigger>
+            <SelectContent>
+              {TIMELINE_FILTER_ITEMS.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

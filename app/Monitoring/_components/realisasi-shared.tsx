@@ -712,6 +712,14 @@ export type TimelineBerkas = {
   totalHari: number;
   /** Jumlah hari melewati tgl selesai (aktual selesai atau hari ini). */
   hariTerlambat: number;
+  /** Asal jadwal: per tahapan (kegiatan_timeline) atau tanggal kegiatan. */
+  sumberJadwal: "tahapan" | "kegiatan" | null;
+};
+
+/** Jadwal cadangan bila berkas tidak punya jadwal per tahapan. */
+export type JadwalKegiatan = {
+  mulai?: string | null;
+  selesai?: string | null;
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -730,8 +738,13 @@ function toDateOnly(value: string | null | undefined) {
  *           (fallback: tahapan terakhir yang punya jadwal).
  * Status  : dibandingkan dengan keluar_tahapan_at tahap Pelaporan,
  *           atau dengan hari ini bila tahap Pelaporan belum selesai.
+ * Cadangan: bila tahapan tidak punya jadwal sama sekali (berkas APBN/APBD),
+ *           dipakai tanggal mulai/selesai kegiatan (`fallback`).
  */
-export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
+export function getTimelineBerkas(
+  tahapan: Tahapan[],
+  fallback?: JadwalKegiatan,
+): TimelineBerkas {
   const sorted = [...tahapan]
     .filter((s) => !FINISHED_STAGE_IDS.has(s.tahapan_kegiatan_id))
     .sort((a, b) => a.urutan - b.urutan);
@@ -742,8 +755,23 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
     [...sorted].reverse().find((s) => s.tgl_selesai_timeline) ??
     sorted[sorted.length - 1];
 
-  const mulai = first?.tgl_mulai_timeline ?? null;
-  const selesai = last?.tgl_selesai_timeline ?? null;
+  const jadwalTahapan = sorted.some(
+    (s) => s.tgl_mulai_timeline || s.tgl_selesai_timeline,
+  );
+  const pakaiKegiatan =
+    !jadwalTahapan && !!(fallback?.mulai || fallback?.selesai);
+
+  const mulai = pakaiKegiatan
+    ? (fallback?.mulai ?? null)
+    : (first?.tgl_mulai_timeline ?? null);
+  const selesai = pakaiKegiatan
+    ? (fallback?.selesai ?? null)
+    : (last?.tgl_selesai_timeline ?? null);
+  const sumberJadwal = jadwalTahapan
+    ? "tahapan"
+    : pakaiKegiatan
+      ? "kegiatan"
+      : null;
   const aktualMulai = first?.masuk_tahapan_at ?? null;
   const aktualSelesai = last?.keluar_tahapan_at ?? null;
 
@@ -804,6 +832,7 @@ export function getTimelineBerkas(tahapan: Tahapan[]): TimelineBerkas {
     hariBerjalan,
     totalHari,
     hariTerlambat,
+    sumberJadwal,
   };
 }
 
@@ -918,6 +947,9 @@ export const TimelineBerkasInfo = memo(function TimelineBerkasInfo({
       {timeline.mulai || timeline.selesai ? (
         <p className="text-[10px] tabular-nums text-muted-foreground">
           {formatDate(timeline.mulai)} s.d. {formatDate(timeline.selesai)}
+          {timeline.sumberJadwal === "kegiatan" && (
+            <span className="block text-[9px]">(jadwal kegiatan)</span>
+          )}
         </p>
       ) : (
         // Jadwal belum ada: tampilkan tanggal aktual dari history

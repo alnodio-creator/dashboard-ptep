@@ -641,11 +641,22 @@ async function queryRealisasiKegiatan(
                       'seluruh_tahapan_selesai_fisik', fp.seluruh_tahapan_selesai_fisik,
                       'realisasi_qc',                  fp.realisasi_qc,
                       'seluruh_tahapan_selesai',       fp.seluruh_tahapan_selesai,
+                      -- Jadwal kegiatan: cadangan timeline bila berkas tidak
+                      -- punya jadwal per tahapan (berkas APBN/APBD).
+                      'tgl_mulai_kegiatan',            bk.tgl_mulai_kontrak,
+                      'tgl_selesai_kegiatan',          bk.tgl_selesai_kontrak,
                       'tahapan',                       fp.tahapan
                   )
                   ORDER BY fp.realisasi_fisik DESC NULLS LAST, fp.kabupaten, fp.no_berkas
               ) AS detail
           FROM final_progress fp
+          LEFT JOIN (
+              SELECT DISTINCT ON (berkas_id)
+                  berkas_id, tgl_mulai_kontrak, tgl_selesai_kontrak
+              FROM berkas_list
+              ORDER BY berkas_id
+          ) bk
+              ON bk.berkas_id = fp.berkas_id
           LEFT JOIN (
               SELECT
                   kanwilid,
@@ -690,7 +701,7 @@ async function queryRealisasiKegiatan(
           detail
       FROM kanwil_progress
       WHERE kode_kegiatan::TEXT = ${kodeKegiatan}
-      ORDER BY realisasi_qc DESC NULLS LAST, nama_kanwil ASC;
+      ORDER BY realisasi_fisik DESC NULLS LAST, realisasi_qc DESC NULLS LAST, nama_kanwil ASC;
     `;
 
   return toPlain<KanwilKegiatan[]>(data);
