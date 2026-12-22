@@ -716,6 +716,20 @@ export type TimelineBerkas = {
   sumberJadwal: "tahapan" | "kegiatan" | null;
 };
 
+/** Pilihan filter status timeline (sama dengan badge bar timeline). */
+export type TimelineFilter =
+  | "Filter Timeline"
+  | "TEPAT WAKTU"
+  | "ON PROGRESS"
+  | "TERLAMBAT";
+
+export const TIMELINE_FILTER_ITEMS: { value: TimelineFilter; label: string }[] = [
+  { value: "Filter Timeline", label: "Filter Timeline" },
+  { value: "TEPAT WAKTU", label: "Tepat Waktu" },
+  { value: "ON PROGRESS", label: "On Progress" },
+  { value: "TERLAMBAT", label: "Terlambat" },
+];
+
 /** Jadwal cadangan bila berkas tidak punya jadwal per tahapan. */
 export type JadwalKegiatan = {
   mulai?: string | null;

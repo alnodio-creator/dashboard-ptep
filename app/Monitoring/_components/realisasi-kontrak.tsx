@@ -57,7 +57,9 @@ import {
   STAGE_POINT_IDS2,
   StageCellKontrak,
   SummaryCard,
+  TIMELINE_FILTER_ITEMS,
   TimelineBerkasInfo,
+  type TimelineFilter,
   formatNumber,
   formatPercent,
   getTimelineBerkas,
@@ -288,11 +290,13 @@ export default function RealisasiKontrak({
 
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>("Filter Status");
+  const [timelineFilter, setTimelineFilter] =
+    useState<TimelineFilter>("Filter Timeline");
 
   // Halaman disimpan bersama kunci filter saat dipilih. Jika filter
   // berubah, kunci tidak cocok sehingga halaman otomatis kembali ke 1
   // (tanpa useEffect + setState).
-  const filterKey = `${search}|${statusFilter}`;
+  const filterKey = `${search}|${statusFilter}|${timelineFilter}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
 
@@ -361,6 +365,19 @@ export default function RealisasiKontrak({
     return { contractText, recordText };
   }, [contracts]);
 
+  // Status timeline per berkas, sama dengan badge pada bar timeline kabupaten.
+  const timelineStatus = useMemo(() => {
+    const map = new Map<BerkasKontrak, string>();
+
+    for (const contract of contracts) {
+      for (const record of contract.detail ?? []) {
+        map.set(record, getTimelineBerkas(record.tahapan ?? []).status);
+      }
+    }
+
+    return map;
+  }, [contracts]);
+
   // ====================================================
   // FILTER KONTRAK DAN DETAIL
   // ====================================================
@@ -368,7 +385,13 @@ export default function RealisasiKontrak({
   const filteredContracts = useMemo(() => {
     const keyword = normalize(search);
 
-    if (!keyword && statusFilter === "Filter Status") return contracts;
+    if (
+      !keyword &&
+      statusFilter === "Filter Status" &&
+      timelineFilter === "Filter Timeline"
+    ) {
+      return contracts;
+    }
 
     const result: KontrakIlaspp[] = [];
 
@@ -384,6 +407,12 @@ export default function RealisasiKontrak({
         if (statusFilter === "belum" && record.seluruh_tahapan_selesai) {
           return false;
         }
+        if (
+          timelineFilter !== "Filter Timeline" &&
+          timelineStatus.get(record) !== timelineFilter
+        ) {
+          return false;
+        }
 
         if (!keyword || companyMatch) return true;
 
@@ -394,7 +423,14 @@ export default function RealisasiKontrak({
     }
 
     return result;
-  }, [contracts, searchIndex, search, statusFilter]);
+  }, [
+    contracts,
+    searchIndex,
+    timelineStatus,
+    search,
+    statusFilter,
+    timelineFilter,
+  ]);
 
   const totalPages = Math.max(
     1,
@@ -642,6 +678,25 @@ export default function RealisasiKontrak({
               <SelectItem value="Filter Status">Filter Status</SelectItem>
               <SelectItem value="selesai">Selesai</SelectItem>
               <SelectItem value="belum">Belum Selesai</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            items={TIMELINE_FILTER_ITEMS}
+            value={timelineFilter}
+            onValueChange={(value) =>
+              setTimelineFilter(value as TimelineFilter)
+            }
+          >
+            <SelectTrigger className="h-10 w-full sm:w-40">
+              <SelectValue placeholder="Status Timeline" />
+            </SelectTrigger>
+            <SelectContent>
+              {TIMELINE_FILTER_ITEMS.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

@@ -61,7 +61,9 @@ import {
   STAGE_POINT_IDS2,
   StageCellKontrak,
   SummaryCard,
+  TIMELINE_FILTER_ITEMS,
   TimelineBerkasInfo,
+  type TimelineFilter,
   formatNumber,
   formatPercent,
   getTimelineBerkas,
@@ -71,19 +73,6 @@ import {
 } from "./realisasi-shared";
 
 type AnggaranFilter = "Filter Anggaran" | "PHLN" | "APBN" | "APBD";
-
-type TimelineFilter =
-  | "Filter Timeline"
-  | "TEPAT WAKTU"
-  | "ON PROGRESS"
-  | "TERLAMBAT";
-
-const TIMELINE_FILTER_ITEMS: { value: TimelineFilter; label: string }[] = [
-  { value: "Filter Timeline", label: "Filter Timeline" },
-  { value: "TEPAT WAKTU", label: "Tepat Waktu" },
-  { value: "ON PROGRESS", label: "On Progress" },
-  { value: "TERLAMBAT", label: "Terlambat" },
-];
 
 const JENIS_KEGIATAN: JenisKegiatan[] = ["Pembaruan", "Pembuatan"];
 
