@@ -192,19 +192,19 @@ async function queryRealisasiKegiatan(
       --    "selesai hari ini". CURRENT_TIMESTAMP tetap sama dalam satu query.
       -- ============================================
       history_timeline AS (
-          SELECT
+          SELECT DISTINCT ON (vhtd.berkas_id, vhtd.nama_tahapan)
               vhtd.berkas_id,
-              vhtd.tahapan_kegiatan_id,
-              MAX(vhtd.nama_tahapan)     AS nama_tahapan,
-              MIN(vhtd.masuk_tahapan_at) AS masuk_tahapan_at,
-              CASE
-                  WHEN BOOL_OR(vhtd.keluar_tahapan_at = CURRENT_TIMESTAMP) THEN NULL
-                  ELSE MAX(vhtd.keluar_tahapan_at)
-              END AS keluar_tahapan_at
+              vhtd.nama_tahapan,
+              vhtd.masuk_tahapan_at,
+              vhtd.keluar_tahapan_at,
+              vhtd.tahapan_kegiatan_id
           FROM tatausaha.v_history_timeline_durasi vhtd
           INNER JOIN (SELECT DISTINCT berkas_id FROM berkas_list) bl
               ON bl.berkas_id = vhtd.berkas_id
-          GROUP BY vhtd.berkas_id, vhtd.tahapan_kegiatan_id
+          ORDER BY vhtd.berkas_id, vhtd.nama_tahapan,
+                   vhtd.tahapan_kegiatan_id ASC,
+                   vhtd.masuk_tahapan_at ASC,
+                   vhtd.keluar_tahapan_at DESC
       ),
 
       -- ============================================
